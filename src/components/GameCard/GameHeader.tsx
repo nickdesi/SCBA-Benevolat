@@ -327,7 +327,10 @@ const GameHeader: React.FC<GameHeaderProps> = ({
             {formatDateShort(game.dateISO, game.date)}
           </span>
           <span className="text-slate-300 dark:text-slate-600">•</span>
-          <span className="truncate text-slate-700 dark:text-slate-300 font-semibold">
+          <span
+            className="line-clamp-2 break-words text-slate-700 dark:text-slate-300 font-semibold"
+            title={game.location}
+          >
             {game.location}
           </span>
         </div>

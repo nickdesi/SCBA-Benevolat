@@ -415,8 +415,13 @@ export const fetchFFBBMatches = onCall(
                     timeStr = dateRaw.substring(11, 16);
                 }
 
-                const salleLibelle = m?.salle?.libelle || m?.salle?.nom || "";
-                const location = salleLibelle || (isHome ? "Maison des Sports, Place des Bughes, 63000 Clermont-Ferrand" : `Extérieur (${opponent})`);
+                const salle = m?.salle || {};
+                const cpVille = `${salle?.cartographie?.codePostal || ""} ${salle?.cartographie?.ville || ""}`.trim();
+                const salleAdresse = [salle?.libelle || salle?.nom, salle?.adresse, salle?.adresseComplement, cpVille]
+                    .map((p) => String(p || "").trim())
+                    .filter(Boolean)
+                    .join(", ");
+                const location = salleAdresse || (isHome ? "Maison des Sports, Place des Bughes, 63000 Clermont-Ferrand" : `Extérieur (${opponent})`);
 
                 matchesList.push({
                     ffbbMatchId: matchId,
