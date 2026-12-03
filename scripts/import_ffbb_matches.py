@@ -562,6 +562,7 @@ def sync_matches_to_firestore(db, games, dry_run=False):
 
     existing_by_ffbb_id = {}
     existing_by_key = {}
+    existing_by_day_team = {}
 
     for doc in existing_docs:
         d = doc.to_dict()
@@ -577,6 +578,16 @@ def sync_matches_to_firestore(db, games, dry_run=False):
         )
         existing_by_key[key] = (doc_id, d)
 
+        if d.get("dateISO") and d.get("team"):
+            day_team_key = (d.get("dateISO"), normalize_string(d.get("team", "")))
+            prev = existing_by_day_team.get(day_team_key)
+            # Préférer un document avec vrai ffbbMatchId numérique officiel
+            if prev is None or (
+                not str(prev[1].get("ffbbMatchId") or "").isdigit()
+                and str(d.get("ffbbMatchId") or "").isdigit()
+            ):
+                existing_by_day_team[day_team_key] = (doc_id, d)
+
     created_count = 0
     updated_count = 0
     unchanged_count = 0
@@ -589,24 +600,56 @@ def sync_matches_to_firestore(db, games, dry_run=False):
             g.get("isHome"),
             normalize_string(g.get("opponent", "")[:6])
         )
+        day_team_key = (
+            (g.get("dateISO"), normalize_string(g.get("team", "")))
+            if g.get("dateISO") and g.get("team")
+            else None
+        )
 
-        matched_doc = existing_by_ffbb_id.get(ffbb_id) or existing_by_key.get(key)
+        # Une même équipe ne joue jamais deux matchs le même jour :
+        # on déduplique par ffbbMatchId, puis par clé match, puis par (dateISO, team).
+        matched_doc = (
+            existing_by_ffbb_id.get(ffbb_id)
+            or existing_by_key.get(key)
+            or (existing_by_day_team.get(day_team_key) if day_team_key else None)
+        )
 
         if matched_doc:
             doc_id, existing_data = matched_doc
+            old_ffbb_id = str(existing_data.get("ffbbMatchId") or "").strip()
+            new_ffbb_id = str(ffbb_id or "").strip()
+            incoming_is_synthetic = new_ffbb_id.startswith(("sc_", "sr_"))
+            existing_is_official_num = old_ffbb_id.isdigit()
+
             update_payload = {
-                "ffbbMatchId": str(ffbb_id),
                 "team": g["team"],
-                "opponent": g["opponent"],
                 "date": g["date"],
                 "dateISO": g["dateISO"],
                 "time": g["time"],
-                "location": g["location"],
                 "competition": g["competition"],
                 "teamLogo": g["teamLogo"],
             }
-            if g.get("opponentLogo"):
-                update_payload["opponentLogo"] = g["opponentLogo"]
+            # Ne jamais écraser une adresse officielle FFBB déjà renseignée par Score'n'co
+            if not (
+                existing_is_official_num
+                and new_ffbb_id.startswith("sc_")
+                and str(existing_data.get("location") or "").strip()
+            ):
+                update_payload["location"] = g["location"]
+            # Ne jamais écraser un vrai ID numérique FFBB par un ID synthétique sc_/sr_
+            if not (existing_is_official_num and incoming_is_synthetic):
+                update_payload["ffbbMatchId"] = new_ffbb_id
+            # Ne jamais écraser le nom officiel FFBB par un libellé Score'n'co tronqué
+            if not (existing_is_official_num and new_ffbb_id.startswith("sc_")):
+                update_payload["opponent"] = g["opponent"]
+            # Ne jamais écraser un logo local FFBB (/api/v1/assets/...) par un logo Score'n'co
+            old_logo = str(existing_data.get("opponentLogo") or "").strip()
+            new_logo = str(g.get("opponentLogo") or "").strip()
+            if new_logo and not (
+                old_logo.startswith("/api/v1/assets/")
+                and new_logo.startswith("https://media.scorenco.com/")
+            ):
+                update_payload["opponentLogo"] = new_logo
 
             # Détection intelligente du delta : on ne met à jour que les champs réellement modifiés
             changed_fields = {}
@@ -635,9 +678,13 @@ def sync_matches_to_firestore(db, games, dry_run=False):
             }
             if not dry_run:
                 new_ref = db.collection('matches').add(new_match_data)
-                print(f"  ✨ [NEW] {g['team']} vs {g['opponent']} ({g['dateISO']} {g['time']}) -> ID: {new_ref[1].id}")
+                new_id = new_ref[1].id
+                print(f"  ✨ [NEW] {g['team']} vs {g['opponent']} ({g['dateISO']} {g['time']}) -> ID: {new_id}")
             else:
+                new_id = "dry-run"
                 print(f"  ✨ [NEW - DRY RUN] {g['team']} vs {g['opponent']} ({g['dateISO']} {g['time']})")
+            if day_team_key:
+                existing_by_day_team[day_team_key] = (new_id, new_match_data)
             created_count += 1
 
     print("\n" + "="*50)
