@@ -17,7 +17,6 @@ const FLAKES = Array.from({ length: FLAKE_COUNT }, (_, i) => ({
   delay: -seeded(i, 4) * 14,
   drift: (seeded(i, 5) - 0.5) * 40,
   opacity: 0.45 + seeded(i, 6) * 0.5,
-  top: seeded(i, 7) * 100,
 }));
 
 const HeaderSnow: React.FC = memo(() => {
@@ -35,10 +34,9 @@ const HeaderSnow: React.FC = memo(() => {
               width: `${f.size}px`,
               height: `${f.size}px`,
               opacity: f.opacity,
-              animationDuration: `${f.duration}s`,
               animationDelay: `${f.delay}s`,
+              '--snow-duration': `${f.duration}s`,
               '--snow-drift': `${f.drift}px`,
-              '--snow-top': `${f.top}%`,
             } as React.CSSProperties
           }
         />

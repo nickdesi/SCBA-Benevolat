@@ -512,6 +512,7 @@ textarea::placeholder {
   background: #94a3b8;
   box-shadow: 0 0 4px rgba(148, 163, 184, 0.6);
   animation-name: header-snowfall;
+  animation-duration: var(--snow-duration, 10s);
   animation-timing-function: linear;
   animation-iteration-count: infinite;
   will-change: transform;
@@ -532,10 +533,10 @@ textarea::placeholder {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  /* Flocons figés : ambiance festive conservée sans mouvement. */
   .header-snowflake {
-    top: var(--snow-top, 50%);
-    animation: none;
+    /* Exception demandée : la neige reste animée même en mouvement réduit. */
+    animation-duration: var(--snow-duration, 10s) !important;
+    animation-iteration-count: infinite !important;
   }
 }
 
