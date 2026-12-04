@@ -1,6 +1,7 @@
 import React, { memo } from 'react';
 import { Download } from 'lucide-react';
 import UserProfile from './UserProfile';
+import HeaderSnow from './HeaderSnow';
 import { ThemeToggle } from '../utils/ThemeContext';
 import { useDraggableScroll } from '../hooks/useDraggableScroll';
 import { useIsPWAInstalled } from '../hooks/useIsPWAInstalled';
@@ -33,6 +34,7 @@ const Header: React.FC<HeaderProps> = memo(
 
     return (
       <header className="sticky top-0 z-40 border-b border-slate-200/80 dark:border-slate-800/80 bg-white/90 dark:bg-slate-950/90 backdrop-blur-xl transition-all duration-200">
+        <HeaderSnow />
         <div className="relative z-20 max-w-7xl mx-auto px-3.5 sm:px-6 py-2.5 sm:py-3">
           <div className="flex items-center justify-between gap-3">
             {/* Club Brand identity - Mobile App Style */}

@@ -496,6 +496,49 @@ textarea::placeholder {
   }
 }
 
+/* Neige festive du Header (décembre uniquement, cf. HeaderSnow.tsx) */
+.header-snow {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.header-snowflake {
+  position: absolute;
+  top: -8px;
+  border-radius: 9999px;
+  background: #94a3b8;
+  box-shadow: 0 0 4px rgba(148, 163, 184, 0.6);
+  animation-name: header-snowfall;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+  will-change: transform;
+}
+
+.dark .header-snowflake {
+  background: #fff;
+  box-shadow: 0 0 6px rgba(255, 255, 255, 0.8);
+}
+
+@keyframes header-snowfall {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(var(--snow-drift, 0px), 140px, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  /* Flocons figés : ambiance festive conservée sans mouvement. */
+  .header-snowflake {
+    top: var(--snow-top, 50%);
+    animation: none;
+  }
+}
+
 @keyframes slideInRight {
   from {
     opacity: 0;
