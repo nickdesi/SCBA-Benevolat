@@ -715,15 +715,30 @@ def main():
             endpoint = f"{args.api_url.rstrip('/')}/api/v1/club/{SCBA_ORGANISME_ID}/matches"
             print(f"📡 Récupération des rencontres depuis l'API REST ({endpoint})...", file=sys.stderr)
             import httpx
+            import time as _time
             browser_headers = {
                 "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15",
                 "Accept": "application/json",
                 "Accept-Language": "fr-FR,fr;q=0.9",
                 "Referer": "https://scba.desimone.fr/",
             }
+            resp = None
+            last_exc: Exception | None = None
             with httpx.Client(timeout=15.0, headers=browser_headers) as http_client:
-                resp = http_client.get(endpoint)
-            if resp.status_code == 200:
+                for attempt, delay in enumerate((1.0, 3.0, 6.0), start=1):
+                    try:
+                        resp = http_client.get(endpoint)
+                        if resp.status_code == 200 or resp.status_code < 500:
+                            break
+                        print(f"⚠️ API REST HTTP {resp.status_code} (tentative {attempt}/3)...", file=sys.stderr)
+                    except httpx.HTTPError as exc:
+                        last_exc = exc
+                        print(f"⚠️ Erreur réseau API REST tentative {attempt}/3 ({exc})...", file=sys.stderr)
+                    if attempt < 3:
+                        _time.sleep(delay)
+            if resp is None and last_exc is not None:
+                raise last_exc
+            if resp is not None and resp.status_code == 200:
                 data = resp.json()
                 raw_matches = resolve_matches_teams_by_division(data.get("matches", []))
                 print(f"✅ {len(raw_matches)} rencontres récupérées depuis l'API REST.", file=sys.stderr)
@@ -735,7 +750,8 @@ def main():
                         continue
                     games.append(m)
             else:
-                print(f"⚠️ API REST a répondu avec le statut {resp.status_code}, bascule sur le SDK direct...", file=sys.stderr)
+                status_val = resp.status_code if resp is not None else "inconnu"
+                print(f"⚠️ API REST a répondu avec le statut {status_val}, bascule sur le SDK direct...", file=sys.stderr)
         except Exception as e:
             print(f"⚠️ Échec de récupération via l'API REST ({e}), bascule sur le SDK direct...", file=sys.stderr)
 
