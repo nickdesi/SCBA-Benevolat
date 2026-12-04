@@ -45,6 +45,7 @@ jobs:
         with:
           python-version: '3.12'
           cache: 'pip'
+          cache-dependency-path: '.github/workflows/sync-ffbb-matches-cron.yml'
 
       - name: 📦 Install Dependencies
         run: |
@@ -57,7 +58,7 @@ jobs:
         run: |
           if [ -n "$SERVICE_KEY" ]; then
             echo "$SERVICE_KEY" > serviceAccountKey.json
-            echo "GOOGLE_APPLICATION_CREDENTIALS=serviceAccountKey.json" >> $GITHUB_ENV
+            echo "GOOGLE_APPLICATION_CREDENTIALS=serviceAccountKey.json" >> "$GITHUB_ENV"
           else
             echo "::error::Secret FIREBASE_SERVICE_ACCOUNT non trouvé dans les secrets du repository."
             exit 1
