@@ -1,0 +1,116 @@
+name: Auto Audit Fix
+
+on:
+  schedule:
+    # Vérifie toutes les 6h si un correctif npm audit non-bloquant est disponible
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
+  workflow_run:
+    workflows: ['CI']
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: auto-audit-fix
+  cancel-in-progress: false
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
+jobs:
+  audit-fix:
+    name: Auto-fix transitive npm vulnerabilities
+    runs-on: ubuntu-latest
+    if: >-
+      github.event_name != 'workflow_run' ||
+      github.event.workflow_run.conclusion == 'failure'
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          ref: main
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            functions/package-lock.json
+
+      - name: Apply non-breaking lockfile audit fixes
+        run: |
+          npm audit fix --package-lock-only --ignore-scripts || true
+          npm --prefix functions audit fix --package-lock-only --ignore-scripts || true
+
+      - name: Check if lockfiles changed
+        id: changes
+        run: |
+          if git diff --quiet -- package-lock.json functions/package-lock.json; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "No lockfile updates available."
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+            git diff --stat -- package-lock.json functions/package-lock.json
+          fi
+
+      - name: Install root dependencies
+        if: steps.changes.outputs.changed == 'true'
+        run: npm ci
+
+      - name: Install functions dependencies
+        if: steps.changes.outputs.changed == 'true'
+        run: npm ci --prefix functions
+
+      - name: Check formatting (Prettier)
+        if: steps.changes.outputs.changed == 'true'
+        run: |
+          npm run format
+          git diff --exit-code -- 'src/'
+
+      - name: Lint codebase (ESLint)
+        if: steps.changes.outputs.changed == 'true'
+        run: npx eslint .
+
+      - name: Check unused code (Knip)
+        if: steps.changes.outputs.changed == 'true'
+        run: npx knip --reporter compact
+
+      - name: Typecheck frontend
+        if: steps.changes.outputs.changed == 'true'
+        run: npm run typecheck
+
+      - name: Run frontend tests
+        if: steps.changes.outputs.changed == 'true'
+        run: npm run test:run
+
+      - name: Build frontend
+        if: steps.changes.outputs.changed == 'true'
+        run: npm run build
+
+      - name: Build functions
+        if: steps.changes.outputs.changed == 'true'
+        run: npm --prefix functions run build
+
+      - name: Audit root dependencies
+        if: steps.changes.outputs.changed == 'true'
+        run: npm run audit:root
+
+      - name: Audit functions dependencies
+        if: steps.changes.outputs.changed == 'true'
+        run: npm run audit:functions
+
+      - name: Commit and push lockfile updates
+        if: steps.changes.outputs.changed == 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add package-lock.json functions/package-lock.json
+          git commit -m "fix(security): auto-update lockfiles via npm audit fix"
+          git pull --rebase origin main
+          git push origin main
