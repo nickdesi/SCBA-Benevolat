@@ -217,6 +217,10 @@ function App() {
 
   const emptyStateConfig = getEmptyStateConfig();
 
+  // Les matchs passés restent chargés : sans filtre d'équipe, une liste filtrée vide = aucun match à venir
+  const noUpcomingGames =
+    games.length === 0 || (!selectedTeam && currentView === 'home' && filteredGames.length === 0);
+
   // ---------------------------------------------------------------------------
   // Render
   // ---------------------------------------------------------------------------
@@ -452,7 +456,7 @@ function App() {
                 )}
 
                 {/* Empty State - conditional render (no space reservation needed) */}
-                {!loading && !gamesError && games.length === 0 && !isAddingGame && (
+                {!loading && !gamesError && noUpcomingGames && !isAddingGame && (
                   <div className="animate-fade-in-up">
                     <EmptyState
                       icon={emptyStateConfig.icon}
@@ -562,7 +566,7 @@ function App() {
                       />
                     ) : (
                       !loading &&
-                      games.length > 0 && (
+                      !noUpcomingGames && (
                         <EmptyState
                           icon={<Search className="w-12 h-12 text-slate-400" strokeWidth={1.5} />}
                           title="Aucun résultat"

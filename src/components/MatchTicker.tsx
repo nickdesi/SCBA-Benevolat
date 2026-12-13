@@ -121,6 +121,13 @@ TickerItem.displayName = 'TickerItem';
 const MatchTicker: React.FC<MatchTickerProps> = memo(({ games }) => {
   const todayISO = getTodayISO();
 
+  // Réévalue chaque minute pour retirer un match dès son coup d'envoi sans rechargement
+  const [minuteTick, setMinuteTick] = useState(0);
+  useEffect(() => {
+    const id = setInterval(() => setMinuteTick((t) => t + 1), 60_000);
+    return () => clearInterval(id);
+  }, []);
+
   // Liste EXCLUSIVEMENT réservée aux matchs urgents
   // ⚡ Bolt Optimization: Pre-compute derived properties (date formatting, role stats, teams)
   // inside this useMemo pass. This prevents redundant O(N) recalculations and Date allocations
@@ -148,7 +155,7 @@ const MatchTicker: React.FC<MatchTickerProps> = memo(({ games }) => {
     }
 
     return list;
-  }, [games, todayISO]);
+  }, [games, todayISO, minuteTick]);
 
   // Navigation fluide vers le match
   const handleNavigate = useCallback((game: Game) => {

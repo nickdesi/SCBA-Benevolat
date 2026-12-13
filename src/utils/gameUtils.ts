@@ -345,8 +345,8 @@ export const isGameUrgent = (
     const diffMs = matchDate.getTime() - nowMs;
     const diffHours = diffMs / (1000 * 60 * 60);
 
-    // Urgent si le match est dans les prochaines 48h et pas encore terminé (buffer 2h30)
-    return diffHours >= -2.5 && diffHours <= 48;
+    // Urgent uniquement avant le coup d'envoi (aligné sur la liste qui masque les matchs commencés)
+    return diffHours > 0 && diffHours <= 48;
   } catch {
     return false;
   }
