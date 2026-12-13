@@ -1,5 +1,6 @@
 import path from 'path';
 import { execFileSync, execSync } from 'node:child_process';
+import type { IncomingMessage, ServerResponse } from 'node:http';
 import { defineConfig } from 'vite';
 import react, { reactCompilerPreset } from '@vitejs/plugin-react';
 import babel from '@rolldown/plugin-babel';
@@ -37,7 +38,7 @@ export default defineConfig({
     {
       name: 'ffbb-matches-dev-api',
       configureServer(server) {
-        const handleFfbbRequest = async (req: any, res: any) => {
+        const handleFfbbRequest = async (req: IncomingMessage, res: ServerResponse) => {
           try {
             const url = new URL(req.url || '', `http://${req.headers.host || 'localhost'}`);
             const team = url.searchParams.get('team') || '';
@@ -52,10 +53,11 @@ export default defineConfig({
             const output = execFileSync('./.venv/bin/python', args, { encoding: 'utf8' });
             res.setHeader('Content-Type', 'application/json');
             res.end(output);
-          } catch (err: any) {
+          } catch (err: unknown) {
+            const message = err instanceof Error ? err.message : 'Erreur FFBB Data Client';
             res.statusCode = 500;
             res.setHeader('Content-Type', 'application/json');
-            res.end(JSON.stringify({ error: err?.message || 'Erreur FFBB Data Client' }));
+            res.end(JSON.stringify({ error: message }));
           }
         };
 

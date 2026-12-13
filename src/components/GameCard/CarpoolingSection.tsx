@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import type { CarpoolEntry } from '../../types';
 import { getStoredName, setStoredName } from '../../utils/storage';
+import { useCarpoolContacts } from '../../hooks/useCarpoolContacts';
 import PhoneDisplay from '../PhoneDisplay';
 import { DeleteIcon } from '../Icons';
 import ConfirmModal from '../ConfirmModal';
@@ -22,7 +23,8 @@ interface CarpoolingSectionProps {
   gameId: string;
   entries: CarpoolEntry[];
   isAdmin?: boolean;
-  onAddEntry: (entry: Omit<CarpoolEntry, 'id'>) => void;
+  isAuthenticated?: boolean;
+  onAddEntry: (entry: Omit<CarpoolEntry, 'id'>) => Promise<boolean> | boolean | void;
   onRemoveEntry: (entryId: string) => void;
   onRequestSeat?: (passengerId: string, driverId: string) => void;
   onAcceptPassenger?: (driverId: string, passengerId: string) => void;
@@ -46,8 +48,10 @@ const itemVariants = {
 
 const CarpoolingSection: React.FC<CarpoolingSectionProps> = memo(
   ({
+    gameId,
     entries,
     isAdmin = false,
+    isAuthenticated = false,
     onAddEntry,
     onRemoveEntry,
     onRequestSeat,
@@ -55,11 +59,15 @@ const CarpoolingSection: React.FC<CarpoolingSectionProps> = memo(
     onRejectPassenger,
     onCancelRequest,
   }) => {
+    // Hydrate private carpool phone numbers only for authenticated users
+    const privateContacts = useCarpoolContacts(gameId, isAuthenticated);
+
     // ⚡ Bolt Optimization: Use useMemo for synchronous localStorage read to prevent blocking
     // the main thread on every keystroke in the controlled form inputs.
     const initialName = useMemo(() => getStoredName(), []);
 
     const [isFormOpen, setIsFormOpen] = useState(false);
+    const [isSubmitting, setIsSubmitting] = useState(false);
     const [formType, setFormType] = useState<'driver' | 'passenger'>('driver');
     const [name, setName] = useState(initialName);
     const [phone, setPhone] = useState('');
@@ -67,6 +75,14 @@ const CarpoolingSection: React.FC<CarpoolingSectionProps> = memo(
     const [departureLocation, setDepartureLocation] = useState('');
 
     const [confirmDelete, setConfirmDelete] = useState<{ id: string; name: string } | null>(null);
+
+    const resolvePhone = useCallback(
+      (entry: CarpoolEntry): string | undefined => {
+        if (!isAuthenticated) return undefined;
+        return privateContacts[entry.id] || entry.phone;
+      },
+      [isAuthenticated, privateContacts],
+    );
 
     // ⚡ Bolt Optimization: Use single O(N) pass to calculate derived arrays and lookups
     const {
@@ -144,9 +160,9 @@ const CarpoolingSection: React.FC<CarpoolingSectionProps> = memo(
     }, [entries, normalizedStoredName]);
 
     const handleSubmit = useCallback(
-      (e: React.FormEvent) => {
+      async (e: React.FormEvent) => {
         e.preventDefault();
-        if (!name.trim()) return;
+        if (!name.trim() || isSubmitting) return;
 
         setStoredName(name);
 
@@ -161,12 +177,19 @@ const CarpoolingSection: React.FC<CarpoolingSectionProps> = memo(
           ...(formType === 'driver' && { matchedWith: [] }),
         };
 
-        onAddEntry(entry);
-        setIsFormOpen(false);
-        setPhone('');
-        setDepartureLocation('');
+        setIsSubmitting(true);
+        try {
+          const result = await onAddEntry(entry);
+          if (result !== false) {
+            setIsFormOpen(false);
+            setPhone('');
+            setDepartureLocation('');
+          }
+        } finally {
+          setIsSubmitting(false);
+        }
       },
-      [name, phone, seats, departureLocation, formType, onAddEntry],
+      [name, phone, seats, departureLocation, formType, onAddEntry, isSubmitting],
     );
 
     const handleRemove = useCallback(
@@ -292,11 +315,24 @@ const CarpoolingSection: React.FC<CarpoolingSectionProps> = memo(
 
                         {/* Phone & Actions Row */}
                         <div className="flex items-center justify-between gap-2">
-                          {driver.phone ? (
-                            <PhoneDisplay phone={driver.phone} />
-                          ) : (
-                            <span className="text-xs text-slate-400 italic">Pas de téléphone</span>
-                          )}
+                          {(() => {
+                            const driverPhone = resolvePhone(driver);
+                            if (driverPhone) {
+                              return <PhoneDisplay phone={driverPhone} />;
+                            }
+                            if (!isAuthenticated && (driver.hasPhone || driver.phone)) {
+                              return (
+                                <span className="text-xs text-slate-500 dark:text-slate-400 italic">
+                                  Téléphone visible après connexion
+                                </span>
+                              );
+                            }
+                            return (
+                              <span className="text-xs text-slate-400 italic">
+                                Pas de téléphone
+                              </span>
+                            );
+                          })()}
 
                           <div className="flex items-center gap-1">
                             {/* Request Seat Button - For passengers */}
@@ -499,9 +535,9 @@ const CarpoolingSection: React.FC<CarpoolingSectionProps> = memo(
                             <span>
                               Avec <strong>{matchedDriver.name}</strong>
                             </span>
-                            {matchedDriver.phone && (
+                            {resolvePhone(matchedDriver) && (
                               <span className="ml-2">
-                                <PhoneDisplay phone={matchedDriver.phone} compact />
+                                <PhoneDisplay phone={resolvePhone(matchedDriver)!} compact />
                               </span>
                             )}
                           </div>
@@ -518,10 +554,17 @@ const CarpoolingSection: React.FC<CarpoolingSectionProps> = memo(
 
                         {/* Actions */}
                         <div className="mt-2 flex items-center justify-between">
-                          {passenger.phone && passenger.status !== 'matched' && (
-                            <PhoneDisplay phone={passenger.phone} />
+                          {resolvePhone(passenger) && passenger.status !== 'matched' ? (
+                            <PhoneDisplay phone={resolvePhone(passenger)!} />
+                          ) : !isAuthenticated &&
+                            passenger.status !== 'matched' &&
+                            (passenger.hasPhone || passenger.phone) ? (
+                            <span className="text-xs text-slate-500 dark:text-slate-400 italic">
+                              Téléphone visible après connexion
+                            </span>
+                          ) : (
+                            <div />
                           )}
-                          {!passenger.phone && <div />}
 
                           <div className="flex items-center gap-1">
                             {/* Cancel Request Button */}
@@ -772,6 +815,7 @@ const CarpoolingSection: React.FC<CarpoolingSectionProps> = memo(
                     whileHover={{ scale: 1.01 }}
                     whileTap={{ scale: 0.99 }}
                     type="submit"
+                    disabled={isSubmitting}
                     className={`
                       flex-1 py-3 px-4 text-xs font-sport font-black uppercase tracking-wider text-white rounded-xl
                       shadow-md transition-all cursor-pointer border border-white/10

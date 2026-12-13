@@ -1,7 +1,18 @@
 import { useCallback } from 'react';
 import { doc, runTransaction } from 'firebase/firestore';
-import { db } from '../firebase';
+import { db, auth } from '../firebase';
 import type { Game, CarpoolEntry } from '../types';
+
+const isCurrentUserAdmin = async (): Promise<boolean> => {
+  const user = auth.currentUser;
+  if (!user) return false;
+  try {
+    const tokenResult = await user.getIdTokenResult();
+    return tokenResult.claims['admin'] === true || user.email === 'benevole@scba.fr';
+  } catch {
+    return user.email === 'benevole@scba.fr';
+  }
+};
 
 /** Hook return type for better TypeScript inference */
 interface UseCarpoolReturn {
@@ -31,6 +42,11 @@ export const useCarpool = (): UseCarpoolReturn => {
   const handleAddCarpool = useCallback(
     async (gameId: string, entry: Omit<CarpoolEntry, 'id'>): Promise<void> => {
       const gameRef = doc(db, 'matches', gameId);
+      const currentUser = auth.currentUser;
+      const entryId = crypto.randomUUID();
+      const { phone, ...publicEntryFields } = entry;
+      const trimmedPhone = phone?.trim();
+
       try {
         await runTransaction(db, async (transaction) => {
           const gameDoc = await transaction.get(gameRef);
@@ -39,16 +55,26 @@ export const useCarpool = (): UseCarpoolReturn => {
           }
           const gameData = gameDoc.data() as Game;
 
-          // New entries start as 'available' by default
+          // Build Firestore-safe entry without undefined properties and without exposing phone in public match doc
           const newEntry: CarpoolEntry = {
-            ...entry,
-            id: crypto.randomUUID(),
+            ...publicEntryFields,
+            id: entryId,
             status: 'available',
-            matchedWith: entry.type === 'driver' ? [] : undefined,
+            ...(entry.type === 'driver' ? { matchedWith: [] } : {}),
+            ...(trimmedPhone ? { hasPhone: true } : {}),
+            ...(currentUser?.uid ? { ownerUid: currentUser.uid } : {}),
           };
           const updatedCarpool = [...(gameData.carpool || []), newEntry];
 
           transaction.update(gameRef, { carpool: updatedCarpool });
+
+          if (trimmedPhone && currentUser?.uid) {
+            const contactRef = doc(db, 'matches', gameId, 'carpool_contacts', entryId);
+            transaction.set(contactRef, {
+              phone: trimmedPhone,
+              ownerUid: currentUser.uid,
+            });
+          }
         });
       } catch (error) {
         console.error('[useCarpool] Failed to add carpool entry:', error);
@@ -61,6 +87,9 @@ export const useCarpool = (): UseCarpoolReturn => {
   const handleRemoveCarpool = useCallback(
     async (gameId: string, entryId: string): Promise<void> => {
       const gameRef = doc(db, 'matches', gameId);
+      const currentUser = auth.currentUser;
+      const admin = await isCurrentUserAdmin();
+
       try {
         await runTransaction(db, async (transaction) => {
           const gameDoc = await transaction.get(gameRef);
@@ -72,6 +101,14 @@ export const useCarpool = (): UseCarpoolReturn => {
 
           // Find the entry being removed
           const entryToRemove = carpool.find((e) => e.id === entryId);
+          if (
+            entryToRemove?.ownerUid &&
+            currentUser &&
+            entryToRemove.ownerUid !== currentUser.uid &&
+            !admin
+          ) {
+            throw new Error('Vous ne pouvez supprimer que votre propre covoiturage.');
+          }
 
           let updatedCarpool = carpool.filter((e) => e.id !== entryId);
 
@@ -102,6 +139,14 @@ export const useCarpool = (): UseCarpoolReturn => {
           }
 
           transaction.update(gameRef, { carpool: updatedCarpool });
+
+          if (
+            currentUser &&
+            (admin || !entryToRemove?.ownerUid || entryToRemove.ownerUid === currentUser.uid)
+          ) {
+            const contactRef = doc(db, 'matches', gameId, 'carpool_contacts', entryId);
+            transaction.delete(contactRef);
+          }
         });
       } catch (error) {
         console.error('[useCarpool] Failed to remove carpool entry:', error);

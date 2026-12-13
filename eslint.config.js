@@ -7,7 +7,15 @@ export default tseslint.config(
   ...tseslint.configs.recommended,
   prettier,
   {
-    ignores: ['dist/', 'functions/', '.firebase/', '.venv/', 'venv_scripts/', '.github/'],
+    ignores: [
+      'dist/',
+      'functions/',
+      '.firebase/',
+      '.venv/',
+      'venv_scripts/',
+      '.github/',
+      '.cache/',
+    ],
   },
   {
     rules: {

@@ -1,8 +1,11 @@
+import type { Timestamp } from 'firebase/firestore';
+
 export interface Role {
   id: string;
   name: string;
   volunteers: string[];
   avatars?: Record<string, string>; // Map<VolunteerName, AvatarURL>
+  volunteerUids?: Record<string, string>; // Map<VolunteerName, FirebaseUID>
   capacity: number;
 }
 
@@ -10,7 +13,9 @@ export interface Role {
 export interface CarpoolEntry {
   id: string;
   name: string;
-  phone?: string; // Optional phone number for contact
+  phone?: string; // Legacy inline phone or hydrated private contact (authenticated only)
+  hasPhone?: boolean; // Public indicator that a private contact phone exists
+  ownerUid?: string; // Firebase UID of the creator for ownership enforcement
   type: 'driver' | 'passenger';
   seats?: number; // For drivers: available seats
   departureLocation?: string; // Optional: departure point
@@ -84,8 +89,8 @@ export interface Announcement {
   type: 'info' | 'warning' | 'urgent'; // Détermine la couleur/style
   message: string; // Le contenu, support Markdown basique si besoin
   active: boolean; // Soft delete / switch on-off rapide
-  expiresAt: any; // Timestamp Firestore
-  createdAt: any; // Timestamp Firestore
+  expiresAt: Timestamp; // Timestamp Firestore
+  createdAt: Timestamp; // Timestamp Firestore
   createdBy: string; // User ID de l'admin
   target?: 'all' | 'volunteers' | 'admins'; // (Optionnel pour le futur, default 'all')
 }

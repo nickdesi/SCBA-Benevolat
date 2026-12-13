@@ -4,7 +4,6 @@ import { CheckIcon } from 'lucide-react';
 import { StyledRoleIcon, getRoleConfig } from '../lib/iconMap';
 import ConfirmModal from './ConfirmModal';
 import {
-  saveMyRegistration,
   removeMyRegistration,
   getMyRegistrations,
   getStoredName,
@@ -115,15 +114,19 @@ const VolunteerSlot: React.FC<VolunteerSlotProps> = memo(
       const name = confirmModal.name;
       const names = parseNames(name);
 
+      setConfirmModal({ isOpen: false, type: 'add', name: '' });
+
+      if (!isAuthenticated) {
+        // Trigger auth prompt without mutating optimistic state, localStorage, or clearing user input
+        onVolunteer(gameId, role.id, names);
+        return;
+      }
+
       startTransition(() => {
         setOptimisticVolunteers({ type: 'add', names });
       });
 
       onVolunteer(gameId, role.id, names);
-
-      if (!isAuthenticated) {
-        names.forEach((n) => saveMyRegistration(registrationKey, n));
-      }
 
       // UX Peak Smart Defaults: mémoriser automatiquement le nom pour les prochaines inscriptions
       if (names[0]) {
@@ -132,7 +135,6 @@ const VolunteerSlot: React.FC<VolunteerSlotProps> = memo(
 
       setNewName('');
       setIsInputVisible(false);
-      setConfirmModal({ isOpen: false, type: 'add', name: '' });
     };
 
     const handleRemoveClick = (volunteerName: string) => {

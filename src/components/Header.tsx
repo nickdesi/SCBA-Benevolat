@@ -7,7 +7,6 @@ import { useDraggableScroll } from '../hooks/useDraggableScroll';
 import { useIsPWAInstalled } from '../hooks/useIsPWAInstalled';
 
 interface HeaderProps {
-  onLogout: () => void;
   teams?: string[];
   selectedTeam?: string | null;
   onSelectTeam?: (team: string | null) => void;
@@ -52,9 +51,9 @@ const Header: React.FC<HeaderProps> = memo(
 
               <div className="flex flex-col min-w-0">
                 <div className="flex items-center gap-1.5">
-                  <span className="font-sport text-lg sm:text-2xl font-black italic tracking-tight text-slate-900 dark:text-white uppercase leading-none pr-2 truncate">
+                  <h1 className="font-sport text-lg sm:text-2xl font-black italic tracking-tight text-slate-900 dark:text-white uppercase leading-none pr-2 truncate">
                     SCBA BÉNÉVOLES
-                  </span>
+                  </h1>
                 </div>
                 <div className="flex items-center gap-1.5 mt-0.5">
                   <span
@@ -75,11 +74,11 @@ const Header: React.FC<HeaderProps> = memo(
                   <button
                     type="button"
                     onClick={() => window.dispatchEvent(new CustomEvent('pwa-open-install'))}
-                    className="p-2 rounded-full text-slate-700 dark:text-slate-200 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-slate-200/60 dark:hover:bg-slate-800/60 transition-colors cursor-pointer"
+                    className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-full text-slate-700 dark:text-slate-200 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-slate-200/60 dark:hover:bg-slate-800/60 transition-colors cursor-pointer"
                     title="Installer l'application"
                     aria-label="Installer l'application"
                   >
-                    <Download className="w-4 h-4" />
+                    <Download className="w-4 h-4" aria-hidden="true" />
                   </button>
                 )}
                 <ThemeToggle />

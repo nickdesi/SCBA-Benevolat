@@ -7,6 +7,10 @@ vi.mock('../hooks/useAvatars', () => ({
   useAvatars: () => ({ getAvatar: () => undefined }),
 }));
 
+vi.mock('../hooks/useCarpoolContacts', () => ({
+  useCarpoolContacts: () => ({}),
+}));
+
 const game: Game = {
   id: 'test-game',
   team: 'U13',

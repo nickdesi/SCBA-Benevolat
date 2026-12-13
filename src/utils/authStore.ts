@@ -55,6 +55,14 @@ const AUTH_ERRORS: Record<string, string> = {
   'auth/web-storage-unsupported': "Le stockage web n'est pas supporté par ce navigateur.",
 };
 
+const getFirebaseErrorCode = (error: unknown): string => {
+  if (typeof error === 'object' && error !== null && 'code' in error) {
+    const code = (error as { code?: unknown }).code;
+    return typeof code === 'string' ? code : '';
+  }
+  return '';
+};
+
 /**
  * Sign in with email and password
  */
@@ -62,8 +70,8 @@ export const signIn = async (email: string, password: string): Promise<User> => 
   try {
     const userCredential = await signInWithEmailAndPassword(auth, email, password);
     return userCredential.user;
-  } catch (error: any) {
-    const code = error?.code || '';
+  } catch (error: unknown) {
+    const code = getFirebaseErrorCode(error);
     const message = AUTH_ERRORS[code] || 'Erreur de connexion. Veuillez réessayer.';
     throw new Error(message, { cause: error });
   }
@@ -80,8 +88,8 @@ export const signUp = async (email: string, password: string, name: string): Pro
       displayName: name,
     });
     return userCredential.user;
-  } catch (error: any) {
-    const code = error?.code || '';
+  } catch (error: unknown) {
+    const code = getFirebaseErrorCode(error);
     const message = AUTH_ERRORS[code] || "Erreur lors de l'inscription.";
     throw new Error(message, { cause: error });
   }
@@ -95,9 +103,9 @@ export const signInWithGoogle = async (): Promise<User> => {
     const provider = new GoogleAuthProvider();
     const userCredential = await signInWithPopup(auth, provider);
     return userCredential.user;
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Google Sign-In Error:', error);
-    const code = error?.code || '';
+    const code = getFirebaseErrorCode(error);
     const message = AUTH_ERRORS[code] || 'Erreur de connexion Google. Veuillez réessayer.';
     throw new Error(message, { cause: error });
   }
@@ -125,8 +133,8 @@ export const resetUserPassword = async (email: string): Promise<void> => {
   try {
     auth.languageCode = 'fr';
     await sendPasswordResetEmail(auth, email);
-  } catch (error: any) {
-    const code = error?.code || '';
+  } catch (error: unknown) {
+    const code = getFirebaseErrorCode(error);
     const message = AUTH_ERRORS[code] || 'Erreur lors de la réinitialisation du mot de passe.';
     throw new Error(message, { cause: error });
   }

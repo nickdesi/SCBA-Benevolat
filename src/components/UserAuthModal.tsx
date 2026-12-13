@@ -1,9 +1,10 @@
-import React, { useState } from 'react';
+import React, { useState, useRef, useId, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { Mail, Lock, User, X, LogIn, UserPlus, ArrowLeft } from 'lucide-react';
 import { GoogleIcon } from './Icons';
 import { signIn, signUp, resetUserPassword } from '../utils/authStore';
 import useScrollLock from '../hooks/useScrollLock';
+import { useDialogA11y } from '../hooks/useDialogA11y';
 
 interface UserAuthModalProps {
   isOpen: boolean;
@@ -21,6 +22,8 @@ const UserAuthModal: React.FC<UserAuthModalProps> = ({
   onToast,
 }) => {
   useScrollLock(isOpen);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const titleId = useId();
   const [view, setView] = useState<AuthView>('menu');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -28,21 +31,23 @@ const UserAuthModal: React.FC<UserAuthModalProps> = ({
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
-  if (!isOpen) return null;
-
-  const resetState = () => {
+  const resetState = useCallback(() => {
     setView('menu');
     setEmail('');
     setPassword('');
     setName('');
     setError('');
     setLoading(false);
-  };
+  }, []);
 
-  const handleClose = () => {
+  const handleClose = useCallback(() => {
     resetState();
     onClose();
-  };
+  }, [resetState, onClose]);
+
+  useDialogA11y({ isOpen, onClose: handleClose, containerRef: dialogRef });
+
+  if (!isOpen) return null;
 
   const handleEmailAuth = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -290,7 +295,12 @@ const UserAuthModal: React.FC<UserAuthModalProps> = ({
       />
 
       <div
-        className="relative w-full max-w-md bg-white dark:bg-slate-800 rounded-3xl shadow-2xl transform transition-all overflow-hidden border border-slate-100 dark:border-slate-700"
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        tabIndex={-1}
+        className="relative w-full max-w-md bg-white dark:bg-slate-800 rounded-3xl shadow-2xl transform transition-opacity overflow-hidden border border-slate-100 dark:border-slate-700 overscroll-contain focus:outline-none"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="relative px-8 py-8 bg-slate-900 text-white text-center overflow-hidden">
@@ -301,7 +311,7 @@ const UserAuthModal: React.FC<UserAuthModalProps> = ({
           </div>
 
           <div className="relative z-10">
-            <h2 className="text-2xl font-black mb-1.5 tracking-tight">
+            <h2 id={titleId} className="text-2xl font-black mb-1.5 tracking-tight">
               {view === 'menu'
                 ? 'Espace Bénévoles'
                 : view === 'login'

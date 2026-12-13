@@ -68,8 +68,9 @@ export const ThemeToggle: React.FC<{ className?: string }> = ({ className = '' }
 
   return (
     <button
+      type="button"
       onClick={toggleTheme}
-      className={`p-2 rounded-full transition-all duration-150 cursor-pointer ${className}
+      className={`min-h-[44px] min-w-[44px] flex items-center justify-center rounded-full transition-colors duration-150 cursor-pointer ${className}
                 ${
                   theme === 'dark'
                     ? 'bg-slate-800 text-amber-400 hover:bg-slate-700 border border-slate-700'

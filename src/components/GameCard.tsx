@@ -23,7 +23,10 @@ interface GameCardProps {
   onVolunteer: (gameId: string, roleId: string, parentName: string | string[]) => void;
   onRemoveVolunteer: (gameId: string, roleId: string, volunteerName: string) => void;
   onUpdateVolunteer: (gameId: string, roleId: string, oldName: string, newName: string) => void;
-  onAddCarpool: (gameId: string, entry: Omit<CarpoolEntry, 'id'>) => void;
+  onAddCarpool: (
+    gameId: string,
+    entry: Omit<CarpoolEntry, 'id'>,
+  ) => Promise<boolean> | boolean | void;
   onRemoveCarpool: (gameId: string, entryId: string) => void;
   onRequestSeat?: (gameId: string, passengerId: string, driverId: string) => void;
   onAcceptPassenger?: (gameId: string, driverId: string, passengerId: string) => void;
@@ -380,6 +383,7 @@ const GameCard: React.FC<GameCardProps> = memo(
                     gameId={game.id}
                     entries={game.carpool || []}
                     isAdmin={isAdmin}
+                    isAuthenticated={isAuthenticated}
                     onAddEntry={(entry) => onAddCarpool(game.id, entry)}
                     onRemoveEntry={(entryId) => onRemoveCarpool(game.id, entryId)}
                     onRequestSeat={

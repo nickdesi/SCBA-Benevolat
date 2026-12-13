@@ -119,13 +119,17 @@ export const useAppActions = (props: UseAppActionsProps) => {
       if (!isAuthenticated) {
         addToast('Connectez-vous pour vous inscrire', 'info');
         setTimeout(() => setIsAuthModalOpen(true), 400);
-        return;
+        return false;
       }
       try {
         await handleVolunteer(gameId, roleId, name);
         addToast('Inscription confirmée !', 'success');
-      } catch {
-        addToast("Erreur lors de l'inscription", 'error');
+        return true;
+      } catch (err: unknown) {
+        const message =
+          err instanceof Error && err.message ? err.message : "Erreur lors de l'inscription";
+        addToast(message, 'error');
+        return false;
       }
     },
     [handleVolunteer, addToast, isAuthenticated, setIsAuthModalOpen],
@@ -135,8 +139,10 @@ export const useAppActions = (props: UseAppActionsProps) => {
     async (gameId: string, roleId: string, name: string, registrationId?: string) => {
       try {
         await handleRemoveVolunteer(gameId, roleId, name, registrationId);
-      } catch {
-        addToast('Erreur lors de la désinscription', 'error');
+      } catch (err: unknown) {
+        const message =
+          err instanceof Error && err.message ? err.message : 'Erreur lors de la désinscription';
+        addToast(message, 'error');
       }
     },
     [handleRemoveVolunteer, addToast],
@@ -159,13 +165,16 @@ export const useAppActions = (props: UseAppActionsProps) => {
       if (!isAuthenticated) {
         addToast('Connectez-vous pour le covoiturage', 'info');
         setTimeout(() => setIsAuthModalOpen(true), 400);
-        return;
+        return false;
       }
       try {
         await handleAddCarpool(gameId, entry);
         addToast('🚗 Inscription covoiturage !', 'success');
-      } catch {
-        addToast('Erreur covoiturage', 'error');
+        return true;
+      } catch (err: unknown) {
+        const message = err instanceof Error && err.message ? err.message : 'Erreur covoiturage';
+        addToast(message, 'error');
+        return false;
       }
     },
     [handleAddCarpool, addToast, isAuthenticated, setIsAuthModalOpen],

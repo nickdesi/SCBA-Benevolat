@@ -1,7 +1,8 @@
-import React from 'react';
+import React, { useRef, useId } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import useScrollLock from '../hooks/useScrollLock';
+import { useDialogA11y } from '../hooks/useDialogA11y';
 
 interface ConfirmModalProps {
   isOpen: boolean;
@@ -75,6 +76,11 @@ const ConfirmModal: React.FC<ConfirmModalProps> = ({
   onCancel,
 }) => {
   useScrollLock(isOpen);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const titleId = useId();
+  const messageId = useId();
+
+  useDialogA11y({ isOpen, onClose: onCancel, containerRef: dialogRef });
 
   return createPortal(
     <AnimatePresence>
@@ -101,24 +107,38 @@ const ConfirmModal: React.FC<ConfirmModalProps> = ({
             className="fixed top-1/2 left-1/2 z-[9999] w-full max-w-sm px-4"
             style={{ x: '-50%', y: '-50%' }}
           >
-            <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl p-6 ring-1 ring-black/10 dark:ring-white/10">
+            <div
+              ref={dialogRef}
+              role="alertdialog"
+              aria-modal="true"
+              aria-labelledby={titleId}
+              aria-describedby={messageId}
+              tabIndex={-1}
+              className="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl p-6 ring-1 ring-black/10 dark:ring-white/10 overscroll-contain focus:outline-none"
+            >
               {/* Icon with subtle animation */}
               <motion.div
                 className="text-center mb-4"
                 initial={{ scale: 0.5, opacity: 0 }}
                 animate={{ scale: 1, opacity: 1 }}
                 transition={{ delay: 0.1, type: 'spring', stiffness: 300 }}
+                aria-hidden="true"
               >
                 <span className="text-5xl">{CONFIRM_ICONS[confirmStyle]}</span>
               </motion.div>
 
               {/* Title */}
-              <h3 className="text-xl font-bold text-slate-800 dark:text-slate-100 text-center mb-2">
+              <h3
+                id={titleId}
+                className="text-xl font-bold text-slate-800 dark:text-slate-100 text-center mb-2"
+              >
                 {title}
               </h3>
 
               {/* Message */}
-              <p className="text-slate-600 dark:text-slate-300 text-center mb-6">{message}</p>
+              <p id={messageId} className="text-slate-600 dark:text-slate-300 text-center mb-6">
+                {message}
+              </p>
 
               {/* Buttons with hover animations */}
               <div className="flex gap-3">

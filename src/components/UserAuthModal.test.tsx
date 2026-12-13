@@ -32,5 +32,8 @@ describe('UserAuthModal', () => {
     expect(markup).toContain('Se connecter');
     expect(markup).toContain('Créer un compte');
     expect(markup).not.toContain('invité');
+    expect(markup).toContain('role="dialog"');
+    expect(markup).toContain('aria-modal="true"');
+    expect(markup).toContain('aria-labelledby=');
   });
 });

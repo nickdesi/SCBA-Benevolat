@@ -9,7 +9,10 @@ interface GameListProps {
   onVolunteer: (gameId: string, roleId: string, parentName: string | string[]) => void;
   onRemoveVolunteer: (gameId: string, roleId: string, volunteerName: string) => void;
   onUpdateVolunteer: (gameId: string, roleId: string, oldName: string, newName: string) => void;
-  onAddCarpool: (gameId: string, entry: Omit<CarpoolEntry, 'id'>) => void;
+  onAddCarpool: (
+    gameId: string,
+    entry: Omit<CarpoolEntry, 'id'>,
+  ) => Promise<boolean> | boolean | void;
   onRemoveCarpool: (gameId: string, entryId: string) => void;
   onRequestSeat?: (gameId: string, passengerId: string, driverId: string) => void;
   onAcceptPassenger?: (gameId: string, driverId: string, passengerId: string) => void;

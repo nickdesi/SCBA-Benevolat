@@ -12,17 +12,6 @@ export const getMyRegistrations = (): Record<string, string[]> => {
   }
 };
 
-export const saveMyRegistration = (key: string, name: string): void => {
-  const registrations = getMyRegistrations();
-  if (!registrations[key]) {
-    registrations[key] = [];
-  }
-  if (!registrations[key].includes(name)) {
-    registrations[key].push(name);
-  }
-  localStorage.setItem('scba-my-registrations', JSON.stringify(registrations));
-};
-
 export const removeMyRegistration = (key: string, name: string): void => {
   const registrations = getMyRegistrations();
   if (registrations[key]) {

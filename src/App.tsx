@@ -2,7 +2,18 @@ import { useState, useEffect, useCallback, Suspense, startTransition } from 'rea
 import { lazyWithRetry } from './utils/lazyWithRetry';
 import { User } from 'firebase/auth';
 import { Analytics } from '@vercel/analytics/react';
-import { List, Calendar, Trophy, Search, CalendarDays, Palmtree, Plus, Upload } from 'lucide-react';
+import {
+  List,
+  Calendar,
+  Trophy,
+  Search,
+  CalendarDays,
+  Palmtree,
+  Plus,
+  Upload,
+  WifiOff,
+  RefreshCw,
+} from 'lucide-react';
 import Header from './components/Header';
 import GameList from './components/GameList';
 import MatchTicker from './components/MatchTicker';
@@ -12,7 +23,7 @@ import InstallPrompt from './components/InstallPrompt';
 import Footer from './components/Footer';
 import { ToastContainer, useToast } from './components/Toast';
 import BottomNav from './components/BottomNav';
-import { onAuthStateChanged, signOut, signInWithGoogle } from './utils/authStore';
+import { onAuthStateChanged, signInWithGoogle } from './utils/authStore';
 import { useGames } from './hooks/useGames';
 import { useCarpoolRegistrations } from './hooks/useCarpoolRegistrations';
 import { useUserProfile } from './hooks/useUserProfile';
@@ -73,6 +84,8 @@ function App() {
     sortedGames,
     filteredGames,
     loading,
+    error: gamesError,
+    refreshGames,
     teams,
     uniqueLocations,
     uniqueOpponents,
@@ -170,15 +183,6 @@ function App() {
     handleCancelRequest,
   });
 
-  const handleLogout = useCallback(async () => {
-    try {
-      await signOut();
-      addToast('Déconnexion réussie', 'success');
-    } catch {
-      addToast('Erreur lors de la déconnexion', 'error');
-    }
-  }, [addToast]);
-
   // Helper to determine empty state message based on date (off-season / summer vs regular season)
   const getEmptyStateConfig = () => {
     const now = new Date();
@@ -213,7 +217,6 @@ function App() {
         header={
           <Header
             isAdmin={isAdmin}
-            onLogout={handleLogout}
             teams={teams}
             selectedTeam={selectedTeam}
             onSelectTeam={setSelectedTeam}
@@ -358,7 +361,12 @@ function App() {
         <main className="container mx-auto px-4 relative z-20 pt-4">
           <PullToRefresh
             onRefresh={async () => {
-              addToast('Données synchronisées', 'success');
+              const ok = await refreshGames();
+              if (ok) {
+                addToast('Données synchronisées', 'success');
+              } else {
+                addToast('Impossible de joindre le serveur', 'error');
+              }
             }}
           >
             {/* Grid Stack Container for stable layout transition */}
@@ -413,8 +421,27 @@ function App() {
                   )}
                 </div>
 
+                {/* Error State - distinguish Firestore unreachable from truly empty calendar */}
+                {!loading && gamesError && games.length === 0 && !isAddingGame && (
+                  <div className="animate-fade-in-up">
+                    <EmptyState
+                      icon={<WifiOff className="w-16 h-16 text-red-500" strokeWidth={1.5} />}
+                      title="Impossible de charger les matchs"
+                      description={gamesError}
+                      action={{
+                        label: 'Réessayer',
+                        onClick: () => {
+                          void refreshGames();
+                        },
+                        icon: <RefreshCw className="w-4 h-4" />,
+                        variant: 'gradient',
+                      }}
+                    />
+                  </div>
+                )}
+
                 {/* Empty State - conditional render (no space reservation needed) */}
-                {!loading && games.length === 0 && !isAddingGame && (
+                {!loading && !gamesError && games.length === 0 && !isAddingGame && (
                   <div className="animate-fade-in-up">
                     <EmptyState
                       icon={emptyStateConfig.icon}

@@ -1,10 +1,10 @@
-import React, { memo, useCallback, useEffect, useMemo, useRef } from 'react';
+import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import type { Game } from '../types';
 import { getTodayISO, getRelativeDateInfo, isGamePast, formatDateShort } from '../utils/dateUtils';
 import { scrollToGameCard } from '../utils/scrollUtils';
 import { getGameRoleStats, isGameUrgent } from '../utils/gameUtils';
-import { Clock, MapPin, Users } from 'lucide-react';
+import { Clock, MapPin, Users, Pause, Play } from 'lucide-react';
 
 interface MatchTickerProps {
   games: Game[];
@@ -37,7 +37,8 @@ const TICKER_SPEED = 40; // Vitesse de défilement (pixels par seconde)
 const TickerItem: React.FC<{
   game: UrgentGame;
   onNavigate: (game: Game) => void;
-}> = memo(({ game, onNavigate }) => {
+  tabIndex?: number;
+}> = memo(({ game, onNavigate, tabIndex }) => {
   const handleClick = (e: React.MouseEvent) => {
     e.preventDefault();
     onNavigate(game);
@@ -46,6 +47,7 @@ const TickerItem: React.FC<{
   return (
     <button
       type="button"
+      tabIndex={tabIndex}
       onClick={handleClick}
       aria-label={`${game._host} contre ${game._visitor} — Voir le match`}
       className="inline-flex items-center gap-2 px-3 py-1 text-xs cursor-pointer hover:bg-white/10 transition-colors rounded-lg flex-shrink-0 group"
@@ -172,8 +174,32 @@ const MatchTicker: React.FC<MatchTickerProps> = memo(({ games }) => {
   const offsetRef = useRef(0);
   const rafRef = useRef(0);
   const lastTimeRef = useRef(0);
-  const pausedRef = useRef(false);
+  const hoverPausedRef = useRef(false);
+  const manualPausedRef = useRef(false);
   const copyWidthRef = useRef(0);
+
+  const [isPaused, setIsPaused] = useState(false);
+  const [prefersReducedMotion, setPrefersReducedMotion] = useState(() =>
+    typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      ? window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      : false,
+  );
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const handleChange = (e: MediaQueryListEvent) => setPrefersReducedMotion(e.matches);
+    mq.addEventListener('change', handleChange);
+    return () => mq.removeEventListener('change', handleChange);
+  }, []);
+
+  const togglePause = useCallback(() => {
+    setIsPaused((prev) => {
+      const next = !prev;
+      manualPausedRef.current = next;
+      return next;
+    });
+  }, []);
 
   const tick = useCallback((timestamp: number) => {
     if (!trackRef.current) return;
@@ -182,7 +208,7 @@ const MatchTicker: React.FC<MatchTickerProps> = memo(({ games }) => {
       lastTimeRef.current = timestamp;
     }
 
-    if (!pausedRef.current) {
+    if (!hoverPausedRef.current && !manualPausedRef.current) {
       const delta = (timestamp - lastTimeRef.current) / 1000;
       offsetRef.current += delta * TICKER_SPEED;
 
@@ -198,7 +224,7 @@ const MatchTicker: React.FC<MatchTickerProps> = memo(({ games }) => {
   }, []);
 
   useEffect(() => {
-    if (urgentGames.length < 2) return;
+    if (urgentGames.length < 2 || prefersReducedMotion) return;
 
     const measureAndStart = () => {
       if (copyRef.current) {
@@ -215,7 +241,7 @@ const MatchTicker: React.FC<MatchTickerProps> = memo(({ games }) => {
       cancelAnimationFrame(raf);
       cancelAnimationFrame(rafRef.current);
     };
-  }, [urgentGames.length, tick]);
+  }, [urgentGames.length, prefersReducedMotion, tick]);
 
   // Pas d'urgence -> Aucun affichage
   if (urgentGames.length === 0) return null;
@@ -309,53 +335,95 @@ const MatchTicker: React.FC<MatchTickerProps> = memo(({ games }) => {
     );
   }
 
-  // CAS 2 : PLUSIEURS URGENCES (>= 2) -> Ticker défilant fluide animé (Marquee)
+  // CAS 2 : PLUSIEURS URGENCES (>= 2) -> Statique si prefers-reduced-motion, sinon Marquee contrôlable
+  if (prefersReducedMotion) {
+    return (
+      <div
+        role="region"
+        aria-label="Bandeau des matchs urgents"
+        className="relative z-30 border-b border-red-900/60 dark:border-red-800/60 bg-red-950/95 dark:bg-red-950/95 overflow-x-auto scrollbar-hide min-h-[38px] flex items-center px-3"
+      >
+        <div className="flex items-center flex-shrink-0">
+          {urgentGames.map((game, idx) => (
+            <TickerItem key={`static-${game.id}-${idx}`} game={game} onNavigate={handleNavigate} />
+          ))}
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div
       role="region"
       aria-label="Bandeau des matchs urgents"
       className="relative z-30 border-b border-red-900/60 dark:border-red-800/60 bg-red-950/95 dark:bg-red-950/95 overflow-hidden h-[38px] flex items-center"
     >
-      {/* Fondu de bord gauche */}
-      <div
-        className="absolute left-0 top-0 bottom-0 w-8 md:w-16 bg-gradient-to-r from-red-950 to-transparent z-20 pointer-events-none"
-        aria-hidden="true"
-      />
-
-      {/* Fondu de bord droit */}
-      <div
-        className="absolute right-0 top-0 bottom-0 w-8 md:w-16 bg-gradient-to-l from-red-950 to-transparent z-20 pointer-events-none"
-        aria-hidden="true"
-      />
+      {/* Contrôle Pause/Lecture accessible au clavier et au tactile */}
+      <button
+        type="button"
+        onClick={togglePause}
+        aria-label={
+          isPaused
+            ? 'Reprendre le défilement des matchs urgents'
+            : 'Mettre en pause le défilement des matchs urgents'
+        }
+        aria-pressed={isPaused}
+        className="relative z-30 flex-shrink-0 ml-2 mr-1 p-1.5 rounded-full bg-red-900/80 hover:bg-red-800 text-red-100 border border-red-700/60 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+      >
+        {isPaused ? (
+          <Play className="w-3 h-3" aria-hidden="true" />
+        ) : (
+          <Pause className="w-3 h-3" aria-hidden="true" />
+        )}
+      </button>
 
       {/* Piste de défilement requestAnimationFrame avec pause au hover sur PC */}
-      <div
-        ref={trackRef}
-        className="flex items-center will-change-transform"
-        onMouseEnter={() => {
-          if (
-            typeof window !== 'undefined' &&
-            window.matchMedia('(hover: hover) and (pointer: fine)').matches
-          ) {
-            pausedRef.current = true;
-          }
-        }}
-        onMouseLeave={() => {
-          pausedRef.current = false;
-        }}
-      >
-        {/* Copie 1 (mesurée pour la largeur) */}
-        <div ref={copyRef} className="flex items-center flex-shrink-0">
-          {urgentGames.map((game, idx) => (
-            <TickerItem key={`a-${game.id}-${idx}`} game={game} onNavigate={handleNavigate} />
-          ))}
-        </div>
+      <div className="relative flex-1 overflow-hidden h-full flex items-center">
+        {/* Fondu de bord gauche */}
+        <div
+          className="absolute left-0 top-0 bottom-0 w-8 md:w-16 bg-gradient-to-r from-red-950 to-transparent z-20 pointer-events-none"
+          aria-hidden="true"
+        />
 
-        {/* Copie 2 (clone pour boucle infinie transparente) */}
-        <div className="flex items-center flex-shrink-0" aria-hidden="true">
-          {urgentGames.map((game, idx) => (
-            <TickerItem key={`b-${game.id}-${idx}`} game={game} onNavigate={handleNavigate} />
-          ))}
+        {/* Fondu de bord droit */}
+        <div
+          className="absolute right-0 top-0 bottom-0 w-8 md:w-16 bg-gradient-to-l from-red-950 to-transparent z-20 pointer-events-none"
+          aria-hidden="true"
+        />
+
+        <div
+          ref={trackRef}
+          className="flex items-center will-change-transform"
+          onMouseEnter={() => {
+            if (
+              typeof window !== 'undefined' &&
+              window.matchMedia('(hover: hover) and (pointer: fine)').matches
+            ) {
+              hoverPausedRef.current = true;
+            }
+          }}
+          onMouseLeave={() => {
+            hoverPausedRef.current = false;
+          }}
+        >
+          {/* Copie 1 (mesurée pour la largeur) */}
+          <div ref={copyRef} className="flex items-center flex-shrink-0">
+            {urgentGames.map((game, idx) => (
+              <TickerItem key={`a-${game.id}-${idx}`} game={game} onNavigate={handleNavigate} />
+            ))}
+          </div>
+
+          {/* Copie 2 (clone pour boucle infinie transparente, non focusable au clavier) */}
+          <div className="flex items-center flex-shrink-0" aria-hidden="true">
+            {urgentGames.map((game, idx) => (
+              <TickerItem
+                key={`b-${game.id}-${idx}`}
+                game={game}
+                onNavigate={handleNavigate}
+                tabIndex={-1}
+              />
+            ))}
+          </div>
         </div>
       </div>
     </div>

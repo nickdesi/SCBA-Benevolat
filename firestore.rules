@@ -25,7 +25,11 @@ service cloud.firestore {
         changed.hasOnly(['roles', 'carpool']) &&
         (
           !changed.hasAny(['roles']) ||
-          (request.resource.data.roles is list && request.resource.data.roles.size() <= 100)
+          (
+            request.resource.data.roles is list &&
+            request.resource.data.roles.size() <= 100 &&
+            request.resource.data.roles.size() == resource.data.roles.size()
+          )
         ) &&
         (
           !changed.hasAny(['carpool']) ||
@@ -33,34 +37,55 @@ service cloud.firestore {
         );
     }
 
+    function isValidCarpoolContactPayload() {
+      return request.resource.data.keys().hasOnly(['phone', 'ownerUid']) &&
+        request.resource.data.ownerUid == request.auth.uid &&
+        request.resource.data.phone is string &&
+        request.resource.data.phone.size() > 0 &&
+        request.resource.data.phone.size() <= 40;
+    }
+
     // Annonces : Lecture publique, Écriture Admin seulement
-    // EXCEPTION: Suppression autorisée pour annonces expirées (cleanup automatique)
+    // EXCEPTION: Suppression autorisée pour annonces expirées par un utilisateur connecté
     match /announcements/{announcement} {
       allow read: if true;
       allow create, update: if isAdmin();
       allow delete: if isAdmin() ||
-                      (resource.data.expiresAt != null && resource.data.expiresAt < request.time);
+                      (isAuth() && resource.data.expiresAt != null && resource.data.expiresAt < request.time);
     }
 
     // Matchs :
-    // - Lecture publique (tout le monde doit voir les matchs)
+    // - Lecture publique (planning, postes et disponibilités sans coordonnées privées)
     // - Création/Suppression : Admin seulement
-    // - Mise à jour : Admin ou Utilisateur connecté (pour s'inscrire/désinscrire)
+    // - Mise à jour : Admin ou Utilisateur connecté (uniquement tableaux de participation)
     match /matches/{matchId} {
       allow read: if true;
       allow create, delete: if isAdmin();
-      // Les utilisateurs peuvent modifier uniquement les tableaux de participation.
-      // Les données administratives du match restent réservées aux administrateurs.
       allow update: if isAdmin() || isSafeParticipantUpdate();
+
+      // Coordonnées téléphoniques de covoiturage : jamais publiques, réservées aux comptes connectés.
+      // Création/modification/suppression réservées au propriétaire de l'entrée ou à l'Admin.
+      match /carpool_contacts/{entryId} {
+        allow read: if isAuth();
+        allow create: if isAuth() && isValidCarpoolContactPayload();
+        allow update: if isAdmin() ||
+                        (isAuth() && resource.data.ownerUid == request.auth.uid && isValidCarpoolContactPayload());
+        allow delete: if isAdmin() ||
+                        (isAuth() && resource.data.ownerUid == request.auth.uid);
+      }
     }
 
-    // Données Utilisateurs (Inscriptions, Profil...)
-    // - Lecture : tout utilisateur authentifié (pour afficher les avatars/prénoms
-    //   des bénévoles sur le planning) OU Admin.
+    // Données Utilisateurs :
+    // - Document racine (displayName / photoURL pour les avatars) : lisible par tout compte connecté.
     // - Écriture : propriétaire du compte OU Admin.
-    match /users/{userId}/{document=**} {
+    // - Sous-collections privées (inscriptions, favoris, paramètres) : propriétaire OU Admin uniquement.
+    match /users/{userId} {
       allow read: if isAuth();
       allow write: if isAuth() && (request.auth.uid == userId || isAdmin());
+
+      match /{subcollection}/{docId} {
+        allow read, write: if isAuth() && (request.auth.uid == userId || isAdmin());
+      }
     }
   }
 }

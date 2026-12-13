@@ -272,7 +272,7 @@ export const getRelativeDateInfo = (
 
   const diffDays = Math.round((gameDate.getTime() - today.getTime()) / (24 * 3600 * 1000));
 
-  let label = '';
+  let label: string;
   if (diffDays < 0) {
     label = 'Terminé';
   } else if (diffDays === 0) {

@@ -3,10 +3,11 @@ import {
   collection,
   onSnapshot,
   addDoc,
-  updateDoc,
   deleteDoc,
   doc,
   writeBatch,
+  runTransaction,
+  getDocsFromServer,
   query,
   where,
   orderBy,
@@ -26,6 +27,8 @@ interface UseGamesReturn {
   sortedGames: Game[];
   filteredGames: Game[];
   loading: boolean;
+  error: string | null;
+  refreshGames: () => Promise<boolean>;
   teams: string[];
   uniqueLocations: string[];
   uniqueOpponents: string[];
@@ -65,6 +68,8 @@ export const useGames = (options: UseGamesOptions): UseGamesReturn => {
   const { selectedTeam, currentView, favoriteTeams } = options;
   const [games, setGames] = useState<Game[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [retryNonce, setRetryNonce] = useState(0);
 
   // Use sub-hooks
   const {
@@ -112,15 +117,47 @@ export const useGames = (options: UseGamesOptions): UseGamesReturn => {
         );
 
         setGames(normalizeScbaMatchesTeams(mergeDuplicateGames(matchesData)));
+        setError(null);
         setLoading(false);
       },
-      (error) => {
-        console.error('[useGames] Firestore snapshot error:', error);
+      (snapshotError) => {
+        console.error('[useGames] Firestore snapshot error:', snapshotError);
+        setError('Impossible de charger les matchs depuis le serveur.');
         setLoading(false);
       },
     );
 
     return () => unsubscribe();
+  }, [retryNonce]);
+
+  const refreshGames = useCallback(async (): Promise<boolean> => {
+    const todayISO = getTodayISO();
+    const matchesQuery = query(
+      collection(db, 'matches'),
+      where('dateISO', '>=', todayISO),
+      orderBy('dateISO', 'asc'),
+      limit(500),
+    );
+    try {
+      const snapshot = await getDocsFromServer(matchesQuery);
+      const matchesData: Game[] = snapshot.docs.map(
+        (docSnap) =>
+          ({
+            id: docSnap.id,
+            ...docSnap.data(),
+          }) as Game,
+      );
+      setGames(normalizeScbaMatchesTeams(mergeDuplicateGames(matchesData)));
+      setError(null);
+      setLoading(false);
+      setRetryNonce((n) => n + 1);
+      return true;
+    } catch (refreshError) {
+      console.error('[useGames] Server refresh error:', refreshError);
+      setError('Impossible de joindre le serveur. Vérifiez votre connexion.');
+      setLoading(false);
+      return false;
+    }
   }, []);
 
   // ---------------------------------------------------------------------------
@@ -166,8 +203,31 @@ export const useGames = (options: UseGamesOptions): UseGamesReturn => {
 
   const updateGame = useCallback(async (updatedGame: Game) => {
     const gameRef = doc(db, 'matches', updatedGame.id);
-    const { id, ...data } = updatedGame;
-    await updateDoc(gameRef, data);
+    // Transactionally merge edited metadata & role capacities without overwriting live volunteers or carpool
+    await runTransaction(db, async (transaction) => {
+      const gameDoc = await transaction.get(gameRef);
+      if (!gameDoc.exists()) {
+        throw new Error('Ce match est introuvable.');
+      }
+      const liveGame = gameDoc.data() as Game;
+      const capacityByRoleId = new Map(
+        (updatedGame.roles || []).map((r) => [String(r.id), r.capacity]),
+      );
+      const mergedRoles = (liveGame.roles || []).map((liveRole) => {
+        const nextCapacity = capacityByRoleId.get(String(liveRole.id));
+        return nextCapacity !== undefined ? { ...liveRole, capacity: nextCapacity } : liveRole;
+      });
+
+      const { id: _id, roles: _roles, carpool: _carpool, ...metadataFields } = updatedGame;
+      const cleanMetadata = Object.fromEntries(
+        Object.entries(metadataFields).filter(([, value]) => value !== undefined),
+      );
+
+      transaction.update(gameRef, {
+        ...cleanMetadata,
+        roles: mergedRoles,
+      });
+    });
   }, []);
 
   const deleteGame = useCallback(async (gameId: string): Promise<boolean> => {
@@ -181,8 +241,8 @@ export const useGames = (options: UseGamesOptions): UseGamesReturn => {
 
       for (const gameData of matchesData) {
         const cleanData = Object.fromEntries(
-          Object.entries(gameData).filter(([_, v]) => v !== undefined),
-        ) as any;
+          Object.entries(gameData).filter(([, v]) => v !== undefined),
+        ) as Partial<GameFormData> & { id?: string };
 
         if (cleanData.id) {
           const { id, ...data } = cleanData;
@@ -191,16 +251,16 @@ export const useGames = (options: UseGamesOptions): UseGamesReturn => {
         } else {
           const newGame = {
             ...cleanData,
-            roles: buildDefaultRoles((cleanData.team as string) || ''),
+            roles: buildDefaultRoles(cleanData.team || ''),
           };
           const docRef = doc(collection(db, 'matches'));
           batch.set(docRef, newGame);
         }
       }
       await batch.commit();
-    } catch (error) {
-      console.error('Detailed Import Error:', error);
-      throw error;
+    } catch (importError) {
+      console.error('Detailed Import Error:', importError);
+      throw importError;
     }
   }, []);
 
@@ -209,6 +269,8 @@ export const useGames = (options: UseGamesOptions): UseGamesReturn => {
     sortedGames,
     filteredGames,
     loading,
+    error,
+    refreshGames,
     teams,
     uniqueLocations,
     uniqueOpponents,

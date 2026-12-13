@@ -1,7 +1,18 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
-import { collection, query, onSnapshot, doc, runTransaction, deleteDoc } from 'firebase/firestore';
+import { collection, query, onSnapshot, doc, runTransaction } from 'firebase/firestore';
 import { db, auth } from '../firebase';
 import type { Game, UserRegistration } from '../types';
+
+const isCurrentUserAdmin = async (): Promise<boolean> => {
+  const user = auth.currentUser;
+  if (!user) return false;
+  try {
+    const tokenResult = await user.getIdTokenResult();
+    return tokenResult.claims['admin'] === true || user.email === 'benevole@scba.fr';
+  } catch {
+    return user.email === 'benevole@scba.fr';
+  }
+};
 
 /** Hook return type for better TypeScript inference */
 interface UseVolunteersReturn {
@@ -95,49 +106,79 @@ export const useVolunteers = (): UseVolunteersReturn => {
   const handleVolunteer = useCallback(
     async (gameId: string, roleId: string, parentName: string | string[]) => {
       const gameRef = doc(db, 'matches', gameId);
-      const namesToAdd = Array.isArray(parentName) ? parentName : [parentName];
+      const rawNames = Array.isArray(parentName) ? parentName : [parentName];
+      const namesToAdd = Array.from(
+        new Set(rawNames.map((n) => n.trim()).filter((n) => n.length > 0)),
+      );
+      if (namesToAdd.length === 0) {
+        throw new Error('Veuillez saisir un nom valide.');
+      }
 
       try {
         await runTransaction(db, async (transaction) => {
           const gameDoc = await transaction.get(gameRef);
           if (!gameDoc.exists()) {
-            throw new Error('Game does not exist!');
+            throw new Error('Ce match est introuvable.');
           }
           const gameData = gameDoc.data() as Game;
 
-          // Get current user's avatar URL if available
+          // Get current user's avatar URL and UID if available
           const currentUserAvatar = auth.currentUser?.photoURL || undefined;
+          const currentUid = auth.currentUser?.uid;
+          let matchedRole = false;
 
           const updatedRoles = gameData.roles.map((role) => {
             // Robust check: Compare as strings to handle legacy number IDs
             if (String(role.id) === String(roleId)) {
+              matchedRole = true;
               const currentVolunteers = role.volunteers || [];
               const currentAvatars = role.avatars || {};
+              const currentUids = role.volunteerUids || {};
 
-              // Add new avatars to the map if currentUser has one
-              const newAvatars = { ...currentAvatars };
-              if (currentUserAvatar) {
-                namesToAdd.forEach((name) => {
-                  newAvatars[name] = currentUserAvatar;
-                });
+              const existingNormalized = new Set(
+                currentVolunteers.map((v) => v.trim().toLowerCase()),
+              );
+              const duplicate = namesToAdd.find((name) =>
+                existingNormalized.has(name.toLowerCase()),
+              );
+              if (duplicate) {
+                throw new Error(`${duplicate} est déjà inscrit(e) sur ce poste.`);
               }
+
+              const isUnlimited = role.capacity === 0 || role.capacity === Infinity;
+              if (!isUnlimited && currentVolunteers.length + namesToAdd.length > role.capacity) {
+                throw new Error('Plus assez de places disponibles pour ce poste.');
+              }
+
+              // Add new avatars and owner UIDs to the maps
+              const newAvatars = { ...currentAvatars };
+              const newUids = { ...currentUids };
+              namesToAdd.forEach((name) => {
+                if (currentUserAvatar) {
+                  newAvatars[name] = currentUserAvatar;
+                }
+                if (currentUid) {
+                  newUids[name] = currentUid;
+                }
+              });
 
               return {
                 ...role,
                 volunteers: [...currentVolunteers, ...namesToAdd],
                 avatars: newAvatars,
+                ...(Object.keys(newUids).length > 0 ? { volunteerUids: newUids } : {}),
               };
             }
             return role;
           });
 
+          if (!matchedRole) {
+            throw new Error('Poste bénévole introuvable.');
+          }
+
           transaction.update(gameRef, { roles: updatedRoles });
 
           if (auth.currentUser) {
-            // Note: If multiple names are added by one user, we currently only register the FIRST one
-            // or we need to decide how to track "My Registration" for multiple people.
-            // For now, let's just register all of them as "Mine" if I added them.
-
             namesToAdd.forEach((name) => {
               const uniqueKey = `${gameId}_${roleId}_${name}`; // New Key Format
               const userRegReference = doc(
@@ -149,7 +190,8 @@ export const useVolunteers = (): UseVolunteersReturn => {
               transaction.set(userRegReference, {
                 gameId,
                 roleId,
-                roleName: gameData.roles.find((r) => r.id === roleId)?.name || 'Bénévole',
+                roleName:
+                  gameData.roles.find((r) => String(r.id) === String(roleId))?.name || 'Bénévole',
                 gameDate: gameData.date,
                 gameDateISO: gameData.dateISO,
                 gameTime: gameData.time,
@@ -173,6 +215,8 @@ export const useVolunteers = (): UseVolunteersReturn => {
   const handleRemoveVolunteer = useCallback(
     async (gameId: string, roleId: string, volunteerName: string, registrationId?: string) => {
       const gameRef = doc(db, 'matches', gameId);
+      const currentUid = auth.currentUser?.uid;
+      const admin = await isCurrentUserAdmin();
 
       try {
         await runTransaction(db, async (transaction) => {
@@ -185,15 +229,24 @@ export const useVolunteers = (): UseVolunteersReturn => {
               if (String(role.id) === String(roleId)) {
                 const currentVolunteers = role.volunteers || [];
                 const currentAvatars = role.avatars || {};
+                const currentUids = role.volunteerUids || {};
 
-                // Remove avatar entry
+                const ownerUid = currentUids[volunteerName];
+                if (ownerUid && currentUid && ownerUid !== currentUid && !admin) {
+                  throw new Error('Vous ne pouvez retirer que vos propres inscriptions.');
+                }
+
+                // Remove avatar and ownership entry
                 const newAvatars = { ...currentAvatars };
                 delete newAvatars[volunteerName];
+                const newUids = { ...currentUids };
+                delete newUids[volunteerName];
 
                 return {
                   ...role,
                   volunteers: currentVolunteers.filter((v) => v !== volunteerName),
                   avatars: newAvatars,
+                  ...(Object.keys(newUids).length > 0 ? { volunteerUids: newUids } : {}),
                 };
               }
               return role;
@@ -221,23 +274,7 @@ export const useVolunteers = (): UseVolunteersReturn => {
           }
         });
       } catch (e) {
-        console.warn('Remove Transaction notice, applying direct cleanup fallback: ', e);
-        if (auth.currentUser) {
-          try {
-            const uniqueKey = `${gameId}_${roleId}_${volunteerName}`;
-            const legacyKey = `${gameId}_${roleId}`;
-            await Promise.allSettled([
-              deleteDoc(doc(db, `users/${auth.currentUser.uid}/registrations`, uniqueKey)),
-              deleteDoc(doc(db, `users/${auth.currentUser.uid}/registrations`, legacyKey)),
-              registrationId
-                ? deleteDoc(doc(db, `users/${auth.currentUser.uid}/registrations`, registrationId))
-                : Promise.resolve(),
-            ]);
-            return;
-          } catch (subErr) {
-            console.error('Direct fallback delete failed:', subErr);
-          }
-        }
+        console.error('Remove Transaction failed: ', e);
         throw e;
       }
     },
