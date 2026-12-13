@@ -7,6 +7,7 @@ import {
   getDaysOfWeek,
   isOffSeason,
   getSeasonInfo,
+  getSeasonalBreak,
   getSeasonStartISO,
   getRelativeDateInfo,
   isGamePast,
@@ -212,6 +213,23 @@ describe('dateUtils', () => {
       expect(isOffSeason(new Date(2026, 7, 15))).toBe(false); // August
       expect(isOffSeason(new Date(2026, 0, 15))).toBe(false); // January
       expect(isOffSeason(new Date(2026, 8, 15))).toBe(false); // September
+    });
+  });
+
+  describe('getSeasonalBreak', () => {
+    it('detects winter Christmas break between Dec 10 and Jan 5', () => {
+      expect(getSeasonalBreak(new Date(2026, 11, 13))).toBe('winter');
+      expect(getSeasonalBreak(new Date(2026, 11, 25))).toBe('winter');
+      expect(getSeasonalBreak(new Date(2027, 0, 2))).toBe('winter');
+      expect(getSeasonalBreak(new Date(2026, 11, 9))).toBeNull();
+      expect(getSeasonalBreak(new Date(2027, 0, 6))).toBeNull();
+    });
+
+    it('detects summer break between June and August', () => {
+      expect(getSeasonalBreak(new Date(2026, 5, 15))).toBe('summer');
+      expect(getSeasonalBreak(new Date(2026, 6, 15))).toBe('summer');
+      expect(getSeasonalBreak(new Date(2026, 7, 15))).toBe('summer');
+      expect(getSeasonalBreak(new Date(2026, 8, 1))).toBeNull();
     });
   });
 

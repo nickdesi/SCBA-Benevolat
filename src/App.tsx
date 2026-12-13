@@ -13,6 +13,7 @@ import {
   Upload,
   WifiOff,
   RefreshCw,
+  Snowflake,
 } from 'lucide-react';
 import Header from './components/Header';
 import GameList from './components/GameList';
@@ -28,7 +29,7 @@ import { useGames } from './hooks/useGames';
 import { useCarpoolRegistrations } from './hooks/useCarpoolRegistrations';
 import { useUserProfile } from './hooks/useUserProfile';
 import EventSchema from './components/EventSchema';
-import { isOffSeason, getSeasonInfo } from './utils/dateUtils';
+import { isOffSeason, getSeasonInfo, getSeasonalBreak } from './utils/dateUtils';
 
 // Lazy-loaded components with automatic retry on new build deployment (code-splitting)
 const ImportCSVModal = lazyWithRetry(() => import('./components/ImportCSVModal'));
@@ -183,23 +184,33 @@ function App() {
     handleCancelRequest,
   });
 
-  // Helper to determine empty state message based on date (off-season / summer vs regular season)
+  // Helper to determine empty state message based on date (winter holidays, summer off-season, or between phases)
   const getEmptyStateConfig = () => {
     const now = new Date();
+    const seasonalBreak = getSeasonalBreak(now);
 
-    if (isOffSeason(now)) {
+    if (seasonalBreak === 'winter') {
+      return {
+        title: 'Joyeuses fêtes & trêve hivernale !',
+        description:
+          'La trêve de Noël bat son plein ! Les prochains matchs apparaîtront automatiquement dès leur publication par la FFBB. Merci à toutes et tous pour votre engagement et très belles fêtes !',
+        icon: <Snowflake className="w-16 h-16 text-sky-500" strokeWidth={1.5} />,
+      };
+    }
+
+    if (isOffSeason(now) || seasonalBreak === 'summer') {
       const { endedSeason, nextSeason } = getSeasonInfo(now);
       return {
         title: 'Bel été & bonnes vacances !',
-        description: `La saison ${endedSeason} vient de se terminer. Le prochain rendez-vous sera pour la saison ${nextSeason} à partir de septembre. Merci à toutes et tous, il est temps de prendre des vacances !`,
+        description: `La saison ${endedSeason} vient de se terminer. Les matchs de la saison ${nextSeason} apparaîtront automatiquement dès leur publication. Merci à toutes et tous, il est temps de prendre des vacances !`,
         icon: <Palmtree className="w-16 h-16 text-orange-500" strokeWidth={1.5} />,
       };
     }
 
     return {
-      title: 'Aucun match prévu',
+      title: 'Prochains matchs en préparation',
       description:
-        'Le calendrier est vide pour le moment. Revenez bientôt pour découvrir les prochains matchs !',
+        "Le calendrier de la prochaine phase n'est pas encore publié par la FFBB. Les rencontres apparaîtront automatiquement dès le tirage !",
       icon: <Trophy className="w-16 h-16 text-orange-500" strokeWidth={1.5} />,
     };
   };

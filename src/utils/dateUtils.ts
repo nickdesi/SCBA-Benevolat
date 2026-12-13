@@ -140,6 +140,27 @@ export const isOffSeason = (_date: Date): boolean => {
   return false;
 };
 
+export type SeasonalBreak = 'winter' | 'summer' | null;
+
+/**
+ * Returns the seasonal break period used to contextualize the empty state
+ * when no upcoming matches are currently scheduled.
+ * - 'winter': Christmas / New Year break (Dec 10 – Jan 5)
+ * - 'summer': Summer off-season (Jun 1 – Aug 31)
+ */
+export const getSeasonalBreak = (date: Date = new Date()): SeasonalBreak => {
+  const month = date.getMonth(); // 0-indexed
+  const day = date.getDate();
+
+  if ((month === 11 && day >= 10) || (month === 0 && day <= 5)) {
+    return 'winter';
+  }
+  if (month >= 5 && month <= 7) {
+    return 'summer';
+  }
+  return null;
+};
+
 /**
  * Returns the ended and next season strings based on a given off-season date
  */
