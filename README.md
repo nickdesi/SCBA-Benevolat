@@ -15,6 +15,8 @@
 [![Issues](https://img.shields.io/github/issues/nickdesi/SCBA-Benevolat?style=flat)](https://github.com/nickdesi/SCBA-Benevolat/issues)
 [![PRs](https://img.shields.io/github/issues-pr/nickdesi/SCBA-Benevolat?style=flat)](https://github.com/nickdesi/SCBA-Benevolat/pulls)
 [![Security Policy](https://img.shields.io/badge/Security-Policy-blue.svg)](SECURITY.md)
+[![GitHub Sponsors](https://img.shields.io/badge/Sponsor-GitHub%20Sponsors-EA4AAA?style=for-the-badge&logo=githubsponsors&logoColor=white)](https://github.com/sponsors/nickdesi)
+[![Ko-fi](https://img.shields.io/badge/Ko--fi-Soutenir-FF5E5B?style=for-the-badge&logo=ko-fi&logoColor=white)](https://ko-fi.com/nickdesi)
 
 ![Aperçu de l'application](public/screenshot-hero.webp)
 
