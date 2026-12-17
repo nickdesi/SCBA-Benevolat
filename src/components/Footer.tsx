@@ -17,6 +17,17 @@ const Footer: React.FC = memo(() => {
 
           {/* Right: Links */}
           <div className="flex items-center gap-3 sm:gap-4 flex-wrap justify-center">
+            <a
+              href="https://hoops63.desimone.fr/category/u13m2-stade-clermontois/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-xs text-slate-500 dark:text-slate-400 hover:text-orange-600 dark:hover:text-orange-400 transition-colors"
+              title="Actualités et résultats U13M2 Stade Clermontois sur HOOPS63"
+            >
+              Actu &amp; résultats U13M2 :{' '}
+              <span className="font-semibold underline underline-offset-2">HOOPS63</span>
+            </a>
+
             {/* GitHub Link */}
             <a
               href="https://github.com/nickdesi/SCBA-Benevolat"
