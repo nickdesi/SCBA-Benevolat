@@ -6,7 +6,7 @@ vi.mock('../firebase', () => ({
   auth: { currentUser: null },
 }));
 
-import { getRemainingSeats } from './useCarpool';
+import { getRemainingSeats, assertCarpoolOwnership } from './useCarpool';
 
 describe('getRemainingSeats', () => {
   it('computes remaining seats based on matched passengers seats', () => {
@@ -40,5 +40,29 @@ describe('getRemainingSeats', () => {
     ];
 
     expect(getRemainingSeats(driver, carpool)).toBe(0);
+  });
+});
+
+describe('assertCarpoolOwnership', () => {
+  const ownedEntry: CarpoolEntry = {
+    id: 'entry-1',
+    name: 'Alice',
+    type: 'driver',
+    ownerUid: 'uid-alice',
+  };
+
+  it('allows the owner or an admin to mutate an owned entry', () => {
+    expect(() => assertCarpoolOwnership(ownedEntry, 'uid-alice', false, 'Refusé')).not.toThrow();
+    expect(() => assertCarpoolOwnership(ownedEntry, 'uid-admin', true, 'Refusé')).not.toThrow();
+  });
+
+  it('rejects another user or an unauthenticated caller', () => {
+    expect(() => assertCarpoolOwnership(ownedEntry, 'uid-bob', false, 'Refusé')).toThrow('Refusé');
+    expect(() => assertCarpoolOwnership(ownedEntry, undefined, false, 'Refusé')).toThrow('Refusé');
+  });
+
+  it('allows legacy entries without ownerUid', () => {
+    const legacyEntry: CarpoolEntry = { id: 'legacy-1', name: 'Legacy', type: 'passenger' };
+    expect(() => assertCarpoolOwnership(legacyEntry, 'uid-bob', false, 'Refusé')).not.toThrow();
   });
 });

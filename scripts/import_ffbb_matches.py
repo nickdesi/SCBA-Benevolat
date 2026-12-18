@@ -13,7 +13,6 @@ import sys
 import re
 import argparse
 from datetime import datetime
-from concurrent.futures import ThreadPoolExecutor
 
 # Dépendances locales
 try:

@@ -193,8 +193,9 @@ export const useAppActions = (props: UseAppActionsProps) => {
       try {
         await handleRequestSeat(gId, pId, dId);
         addToast('✨ Demande envoyée !', 'success');
-      } catch {
-        addToast('Erreur demande', 'error');
+      } catch (err: unknown) {
+        const errorMsg = err instanceof Error && err.message ? err.message : 'Erreur demande';
+        addToast(errorMsg, 'error');
       }
     },
     acceptPassengerWithToast: async (gId: string, dId: string, pId: string) => {
@@ -202,7 +203,7 @@ export const useAppActions = (props: UseAppActionsProps) => {
         await handleAcceptPassenger(gId, dId, pId);
         addToast('✅ Passager accepté !', 'success');
       } catch (err: unknown) {
-        const errorMsg = err instanceof Error ? err.message : 'Erreur acceptation';
+        const errorMsg = err instanceof Error && err.message ? err.message : 'Erreur acceptation';
         addToast(errorMsg, 'error');
       }
     },
@@ -210,16 +211,18 @@ export const useAppActions = (props: UseAppActionsProps) => {
       try {
         await handleRejectPassenger(gId, dId, pId);
         addToast('Demande refusée', 'info');
-      } catch {
-        addToast('Erreur refus', 'error');
+      } catch (err: unknown) {
+        const errorMsg = err instanceof Error && err.message ? err.message : 'Erreur refus';
+        addToast(errorMsg, 'error');
       }
     },
     cancelRequestWithToast: async (gId: string, pId: string) => {
       try {
         await handleCancelRequest(gId, pId);
         addToast('Demande annulée', 'info');
-      } catch {
-        addToast('Erreur annulation', 'error');
+      } catch (err: unknown) {
+        const errorMsg = err instanceof Error && err.message ? err.message : 'Erreur annulation';
+        addToast(errorMsg, 'error');
       }
     },
   };

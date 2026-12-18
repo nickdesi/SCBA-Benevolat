@@ -48,23 +48,28 @@ def extract_team_number_local(team_str):
     # 1. Compact formats: U13M1, U15F2, SM1, SF2 (Letter(s) + OptionGender + Digit)
     # UxxM1
     m = re.search(r'U\d+[MF]\s*(\d+)', ts)
-    if m: return m.group(1)
+    if m:
+        return m.group(1)
 
     # SM1, SF2
     m = re.search(r'S[MF]\s*(\d+)', ts)
-    if m: return m.group(1)
+    if m:
+        return m.group(1)
 
     # 2. Spaced formats: "SENIOR M1", "U13 M1", "U15 F 2"
     m = re.search(r'(?:SENIOR|U\d+)\s*[MF]?\s*(\d+)', ts)
-    if m: return m.group(1)
+    if m:
+        return m.group(1)
 
     # 3. Digit at very end (fallback)
     # e.g. "Clermont 2"
     m = re.search(r'\s(\d+)$', ts)
-    if m: return m.group(1)
+    if m:
+        return m.group(1)
 
     # 4. " 1" inside string (last resort)
-    if " 1" in ts: return "1"
+    if " 1" in ts:
+        return "1"
 
     return "1" # Default
 
@@ -94,19 +99,29 @@ def extract_gender_local(team_str):
     ts = team_str.upper()
 
     # Compact: U13M1 -> M
-    if re.search(r'U\d+M\d*', ts): return 'M'
-    if re.search(r'U\d+F\d*', ts): return 'F'
-    if re.search(r'SM\d*', ts): return 'M'
-    if re.search(r'SF\d*', ts): return 'F'
+    if re.search(r'U\d+M\d*', ts):
+        return 'M'
+    if re.search(r'U\d+F\d*', ts):
+        return 'F'
+    if re.search(r'SM\d*', ts):
+        return 'M'
+    if re.search(r'SF\d*', ts):
+        return 'F'
 
     # Explicit patterns
-    if re.search(r'[ -](M)\d+', ts): return 'M'
-    if re.search(r'[ -](F)\d+', ts): return 'F'
+    if re.search(r'[ -](M)\d+', ts):
+        return 'M'
+    if re.search(r'[ -](F)\d+', ts):
+        return 'F'
 
     # Keywords
-    if " MASC" in ts or " M " in ts or ts.endswith(" M"): return 'M'
-    if " FEM" in ts or " F " in ts or ts.endswith(" F"): return 'F'
-    if "SENIOR M" in ts: return 'M'
-    if "SENIOR F" in ts: return 'F'
+    if " MASC" in ts or " M " in ts or ts.endswith(" M"):
+        return 'M'
+    if " FEM" in ts or " F " in ts or ts.endswith(" F"):
+        return 'F'
+    if "SENIOR M" in ts:
+        return 'M'
+    if "SENIOR F" in ts:
+        return 'F'
 
     return None

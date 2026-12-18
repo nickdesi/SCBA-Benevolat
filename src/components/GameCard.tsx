@@ -1,4 +1,4 @@
-import React, { memo, useState, Suspense, lazy, useMemo, useRef } from 'react';
+import React, { memo, useState, Suspense, useMemo, useRef } from 'react';
 import { CheckIcon, Car } from 'lucide-react';
 import type { Game, CarpoolEntry } from '../types';
 import { motion, AnimatePresence, useInView } from 'framer-motion';
@@ -14,9 +14,10 @@ import {
   getGameRoleStats,
   isCupCompetition,
 } from '../utils/gameUtils';
+import { lazyWithRetry } from '../utils/lazyWithRetry';
 
-// Lazy-loaded for code-splitting
-const GameForm = lazy(() => import('./GameForm'));
+// Lazy-loaded with automatic chunk-reload retry on new deployment
+const GameForm = lazyWithRetry(() => import('./GameForm'));
 
 interface GameCardProps {
   game: Game;

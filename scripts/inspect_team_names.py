@@ -1,7 +1,6 @@
 
 import firebase_admin
 from firebase_admin import credentials, firestore
-import sys
 import os
 
 def init_firebase():
@@ -9,7 +8,7 @@ def init_firebase():
         key_path = os.environ.get('GOOGLE_APPLICATION_CREDENTIALS', 'serviceAccountKey.json')
         cred = credentials.Certificate(key_path)
         firebase_admin.initialize_app(cred)
-    except Exception as e:
+    except Exception:
         pass # Likely already init
     return firestore.client()
 

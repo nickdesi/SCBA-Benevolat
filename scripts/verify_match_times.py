@@ -26,8 +26,6 @@ def verify_times(db, ffbb_client, fix=False):
     print("Building Match Index from FFBB (this may take a moment)...")
     ffbb_matches_by_date = {}
 
-    from concurrent.futures import ThreadPoolExecutor, as_completed
-
     def fetch_poule_matches(engagement):
         cat_code = "UNKNOWN"
         gender_code = "X"
@@ -38,10 +36,12 @@ def verify_times(db, ffbb_client, fix=False):
                     cat_code = comp.categorie.code
                 if hasattr(comp, 'sexe'):
                     gender_code = comp.sexe
-        except: pass
+        except Exception:
+            pass
 
         poule_id_obj = getattr(engagement, 'idPoule', None)
-        if not poule_id_obj: return ([], cat_code, gender_code)
+        if not poule_id_obj:
+            return ([], cat_code, gender_code)
 
         poule_id = poule_id_obj.id if hasattr(poule_id_obj, 'id') else str(poule_id_obj)
 
@@ -55,7 +55,7 @@ def verify_times(db, ffbb_client, fix=False):
                 matches = poule_data.rencontres
                 POULE_CACHE[poule_id] = matches
             return (matches, cat_code, gender_code)
-        except:
+        except Exception:
             return ([], cat_code, gender_code)
 
     import random
@@ -113,8 +113,10 @@ def verify_times(db, ffbb_client, fix=False):
 
             # 2. Gender
             if local_gender:
-                if local_gender == 'M' and gender_code == 'F': continue
-                if local_gender == 'F' and gender_code == 'M': continue
+                if local_gender == 'M' and gender_code == 'F':
+                    continue
+                if local_gender == 'F' and gender_code == 'M':
+                    continue
 
             # 3. Opponent Fuzzy
             n1 = normalize_team_name(m.nomEquipe1)
@@ -126,8 +128,10 @@ def verify_times(db, ffbb_client, fix=False):
 
             is_home_ffbb = is_n1_us
             ffbb_team_num = None
-            if is_n1_us: ffbb_team_num = extract_team_number_ffbb(m.nomEquipe1)
-            elif is_n2_us: ffbb_team_num = extract_team_number_ffbb(m.nomEquipe2)
+            if is_n1_us:
+                ffbb_team_num = extract_team_number_ffbb(m.nomEquipe1)
+            elif is_n2_us:
+                ffbb_team_num = extract_team_number_ffbb(m.nomEquipe2)
 
             match_opp = (opp_norm in n1) or (opp_norm in n2)
 
@@ -154,7 +158,7 @@ def verify_times(db, ffbb_client, fix=False):
                 try:
                     dt = datetime.fromisoformat(d.replace("Z", "+00:00"))
                     ffbb_time = dt.strftime("%H:%M")
-                except:
+                except Exception:
                     if "T" in d:
                         ffbb_time = d.split("T")[1][:5]
 
@@ -170,7 +174,7 @@ def verify_times(db, ffbb_client, fix=False):
 
                 if fix:
                     matches_ref.document(match_id).update({"time": ffbb_time})
-                    print(f"    -> FIXED")
+                    print("    -> FIXED")
                 discrepancy_count += 1
             else:
                 ok_count += 1

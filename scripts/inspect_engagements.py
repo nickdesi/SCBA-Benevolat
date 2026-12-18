@@ -1,6 +1,5 @@
 
 from ffbb_data_client import FFBBDataClient, TokenManager
-import sys
 
 def inspect_engagements():
     try:

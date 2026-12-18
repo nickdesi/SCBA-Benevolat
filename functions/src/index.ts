@@ -378,10 +378,39 @@ export const fetchFFBBMatches = onCall(
             if (!msRes.ok) {
                 throw new Error(`Meilisearch FFBB error (HTTP ${msRes.status})`);
             }
-            const msJson = await msRes.json();
-            const hits: any[] = Array.isArray(msJson?.hits) ? msJson.hits : [];
+            interface MeilisearchHit {
+                id?: string | number;
+                idOrganismeEquipe1?: { code?: string };
+                nomEquipe1?: string;
+                nomEquipe2?: string;
+                competitionId?: { nom?: string };
+                date_rencontre?: string;
+                date?: string;
+                horaire?: string;
+                salle?: {
+                    libelle?: string;
+                    nom?: string;
+                    adresse?: string;
+                    adresseComplement?: string;
+                    cartographie?: { codePostal?: string; ville?: string };
+                };
+            }
+            interface FormattedFFBBMatch {
+                ffbbMatchId: string;
+                team: string;
+                opponent: string;
+                date: string;
+                dateISO: string;
+                time: string;
+                location: string;
+                isHome: boolean;
+                competition: string;
+                teamLogo: string;
+            }
+            const msJson = (await msRes.json()) as { hits?: MeilisearchHit[] };
+            const hits: MeilisearchHit[] = Array.isArray(msJson?.hits) ? msJson.hits : [];
             const todayISO = new Intl.DateTimeFormat("fr-CA", { timeZone: "Europe/Paris" }).format(new Date());
-            const matchesList: any[] = [];
+            const matchesList: FormattedFFBBMatch[] = [];
 
             for (const m of hits) {
                 const matchId = String(m?.id || "");
@@ -443,9 +472,10 @@ export const fetchFFBBMatches = onCall(
                 matches: matchesList,
                 count: matchesList.length,
             };
-        } catch (error: any) {
-            logger.error("Error fetching FFBB matches", { error: error?.message || error });
-            throw new HttpsError("internal", error?.message || "Impossible de récupérer les matchs FFBB.");
+        } catch (error: unknown) {
+            const errorMessage = error instanceof Error ? error.message : String(error);
+            logger.error("Error fetching FFBB matches", { error: errorMessage });
+            throw new HttpsError("internal", errorMessage || "Impossible de récupérer les matchs FFBB.");
         }
     }
 );

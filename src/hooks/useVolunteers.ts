@@ -1,7 +1,74 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { collection, query, onSnapshot, doc, runTransaction } from 'firebase/firestore';
 import { db, auth } from '../firebase';
-import type { Game, UserRegistration } from '../types';
+import type { Game, Role, UserRegistration } from '../types';
+
+export const renameVolunteerInRoles = (
+  roles: Role[],
+  roleId: string,
+  oldName: string,
+  newName: string,
+  currentUid: string | undefined,
+  isAdmin: boolean,
+): { updatedRoles: Role[]; trimmedNewName: string } => {
+  const trimmedNewName = newName.trim();
+  if (!trimmedNewName) {
+    throw new Error('Veuillez saisir un nom valide.');
+  }
+
+  let matchedRole = false;
+  const updatedRoles = roles.map((role) => {
+    if (String(role.id) !== String(roleId)) {
+      return role;
+    }
+    matchedRole = true;
+    const currentVolunteers = role.volunteers || [];
+    const currentAvatars = role.avatars || {};
+    const currentUids = role.volunteerUids || {};
+
+    const ownerUid = currentUids[oldName];
+    if (ownerUid && !isAdmin && ownerUid !== currentUid) {
+      throw new Error('Vous ne pouvez modifier que vos propres inscriptions.');
+    }
+
+    const duplicate = currentVolunteers.some(
+      (v) => v !== oldName && v.trim().toLowerCase() === trimmedNewName.toLowerCase(),
+    );
+    if (duplicate) {
+      throw new Error(`${trimmedNewName} est déjà inscrit(e) sur ce poste.`);
+    }
+
+    const newAvatars = { ...currentAvatars };
+    if (newAvatars[oldName]) {
+      newAvatars[trimmedNewName] = newAvatars[oldName];
+      delete newAvatars[oldName];
+    }
+
+    const newUids = { ...currentUids };
+    if (newUids[oldName]) {
+      newUids[trimmedNewName] = newUids[oldName];
+      delete newUids[oldName];
+    }
+
+    const updatedRole: Role = {
+      ...role,
+      volunteers: currentVolunteers.map((v) => (v === oldName ? trimmedNewName : v)),
+      avatars: newAvatars,
+    };
+    if (Object.keys(newUids).length > 0) {
+      updatedRole.volunteerUids = newUids;
+    } else {
+      delete updatedRole.volunteerUids;
+    }
+    return updatedRole;
+  });
+
+  if (!matchedRole) {
+    throw new Error('Poste bénévole introuvable.');
+  }
+
+  return { updatedRoles, trimmedNewName };
+};
 
 const isCurrentUserAdmin = async (): Promise<boolean> => {
   const user = auth.currentUser;
@@ -284,6 +351,8 @@ export const useVolunteers = (): UseVolunteersReturn => {
   const handleUpdateVolunteer = useCallback(
     async (gameId: string, roleId: string, oldName: string, newName: string) => {
       const gameRef = doc(db, 'matches', gameId);
+      const currentUid = auth.currentUser?.uid;
+      const admin = await isCurrentUserAdmin();
 
       try {
         await runTransaction(db, async (transaction) => {
@@ -292,6 +361,14 @@ export const useVolunteers = (): UseVolunteersReturn => {
           if (!gameDoc.exists()) throw new Error('Game missing');
 
           const gameData = gameDoc.data() as Game;
+          const { updatedRoles, trimmedNewName } = renameVolunteerInRoles(
+            gameData.roles,
+            roleId,
+            oldName,
+            newName,
+            currentUid,
+            admin,
+          );
 
           let oldRegDoc = null;
           let legacyRegDoc = null;
@@ -301,7 +378,7 @@ export const useVolunteers = (): UseVolunteersReturn => {
 
           if (auth.currentUser) {
             const oldKey = `${gameId}_${roleId}_${oldName}`;
-            const newKey = `${gameId}_${roleId}_${newName}`;
+            const newKey = `${gameId}_${roleId}_${trimmedNewName}`;
             const legacyKey = `${gameId}_${roleId}`;
 
             oldRef = doc(db, `users/${auth.currentUser.uid}/registrations`, oldKey);
@@ -316,28 +393,6 @@ export const useVolunteers = (): UseVolunteersReturn => {
           }
 
           // 2. ALL WRITES AFTER
-          const updatedRoles = gameData.roles.map((role) => {
-            // Robust check: Compare as strings
-            if (String(role.id) === String(roleId)) {
-              const currentVolunteers = role.volunteers || [];
-              const currentAvatars = role.avatars || {};
-
-              // Move avatar to new name key
-              const newAvatars = { ...currentAvatars };
-              if (newAvatars[oldName]) {
-                newAvatars[newName] = newAvatars[oldName];
-                delete newAvatars[oldName];
-              }
-
-              return {
-                ...role,
-                volunteers: currentVolunteers.map((v) => (v === oldName ? newName : v)),
-                avatars: newAvatars,
-              };
-            }
-            return role;
-          });
-
           transaction.update(gameRef, { roles: updatedRoles });
 
           if (auth.currentUser && newRef) {
@@ -346,7 +401,7 @@ export const useVolunteers = (): UseVolunteersReturn => {
               transaction.delete(oldRef!);
               transaction.set(newRef, {
                 ...oldData,
-                volunteerName: newName,
+                volunteerName: trimmedNewName,
               });
             } else if (legacyRegDoc?.exists()) {
               // Fallback: Check for legacy key for backward compatibility
@@ -354,7 +409,7 @@ export const useVolunteers = (): UseVolunteersReturn => {
               transaction.delete(legacyRef!);
               transaction.set(newRef, {
                 ...legacyData,
-                volunteerName: newName,
+                volunteerName: trimmedNewName,
               });
             } else {
               console.warn('Could not find user registration doc (new or legacy) to update');

@@ -219,7 +219,8 @@ function App() {
 
   // Les matchs passés restent chargés : sans filtre d'équipe, une liste filtrée vide = aucun match à venir
   const noUpcomingGames =
-    games.length === 0 || (!selectedTeam && currentView === 'home' && filteredGames.length === 0);
+    games.length === 0 ||
+    (!selectedTeam && currentView !== 'planning' && filteredGames.length === 0);
 
   // ---------------------------------------------------------------------------
   // Render
@@ -508,8 +509,8 @@ function App() {
                   </Suspense>
                 )}
 
-                {/* Planning View - mounted only when active */}
-                {currentView === 'calendar' && (
+                {/* Planning View - mounted only when active and games exist */}
+                {currentView === 'calendar' && !noUpcomingGames && (
                   <Suspense fallback={<SkeletonLoader />}>
                     <PlanningView
                       games={filteredGames}

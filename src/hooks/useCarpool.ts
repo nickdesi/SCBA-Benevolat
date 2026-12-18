@@ -14,6 +14,17 @@ const isCurrentUserAdmin = async (): Promise<boolean> => {
   }
 };
 
+export const assertCarpoolOwnership = (
+  entry: CarpoolEntry | undefined,
+  currentUid: string | undefined,
+  isAdmin: boolean,
+  message: string,
+): void => {
+  if (entry?.ownerUid && !isAdmin && entry.ownerUid !== currentUid) {
+    throw new Error(message);
+  }
+};
+
 /** Hook return type for better TypeScript inference */
 interface UseCarpoolReturn {
   handleAddCarpool: (gameId: string, entry: Omit<CarpoolEntry, 'id'>) => Promise<void>;
@@ -101,14 +112,12 @@ export const useCarpool = (): UseCarpoolReturn => {
 
           // Find the entry being removed
           const entryToRemove = carpool.find((e) => e.id === entryId);
-          if (
-            entryToRemove?.ownerUid &&
-            currentUser &&
-            entryToRemove.ownerUid !== currentUser.uid &&
-            !admin
-          ) {
-            throw new Error('Vous ne pouvez supprimer que votre propre covoiturage.');
-          }
+          assertCarpoolOwnership(
+            entryToRemove,
+            currentUser?.uid,
+            admin,
+            'Vous ne pouvez supprimer que votre propre covoiturage.',
+          );
 
           let updatedCarpool = carpool.filter((e) => e.id !== entryId);
 
@@ -159,6 +168,8 @@ export const useCarpool = (): UseCarpoolReturn => {
   const handleRequestSeat = useCallback(
     async (gameId: string, passengerId: string, driverId: string): Promise<void> => {
       const gameRef = doc(db, 'matches', gameId);
+      const currentUid = auth.currentUser?.uid;
+      const admin = await isCurrentUserAdmin();
       try {
         await runTransaction(db, async (transaction) => {
           const gameDoc = await transaction.get(gameRef);
@@ -173,6 +184,12 @@ export const useCarpool = (): UseCarpoolReturn => {
           if (!driver || !passenger) {
             throw new Error('Conducteur ou passager introuvable');
           }
+          assertCarpoolOwnership(
+            passenger,
+            currentUid,
+            admin,
+            'Vous ne pouvez demander une place que pour votre propre inscription.',
+          );
           if (passenger.status && passenger.status !== 'available') {
             throw new Error('Cette demande est déjà en cours ou confirmée');
           }
@@ -200,6 +217,8 @@ export const useCarpool = (): UseCarpoolReturn => {
   const handleAcceptPassenger = useCallback(
     async (gameId: string, driverId: string, passengerId: string): Promise<void> => {
       const gameRef = doc(db, 'matches', gameId);
+      const currentUid = auth.currentUser?.uid;
+      const admin = await isCurrentUserAdmin();
       try {
         await runTransaction(db, async (transaction) => {
           const gameDoc = await transaction.get(gameRef);
@@ -215,6 +234,12 @@ export const useCarpool = (): UseCarpoolReturn => {
           if (!driver || driver.type !== 'driver' || !passenger || passenger.type !== 'passenger') {
             throw new Error('Driver or passenger not found');
           }
+          assertCarpoolOwnership(
+            driver,
+            currentUid,
+            admin,
+            'Seul le conducteur concerné peut accepter un passager.',
+          );
           if (passenger.status !== 'pending' || passenger.requestedDriverId !== driverId) {
             throw new Error('La demande ne correspond pas à ce conducteur');
           }
@@ -258,6 +283,8 @@ export const useCarpool = (): UseCarpoolReturn => {
   const handleRejectPassenger = useCallback(
     async (gameId: string, driverId: string, passengerId: string): Promise<void> => {
       const gameRef = doc(db, 'matches', gameId);
+      const currentUid = auth.currentUser?.uid;
+      const admin = await isCurrentUserAdmin();
       try {
         await runTransaction(db, async (transaction) => {
           const gameDoc = await transaction.get(gameRef);
@@ -273,6 +300,12 @@ export const useCarpool = (): UseCarpoolReturn => {
           if (!driver || !passenger || passenger.requestedDriverId !== driverId) {
             throw new Error('Demande de covoiturage introuvable');
           }
+          assertCarpoolOwnership(
+            driver,
+            currentUid,
+            admin,
+            'Seul le conducteur concerné peut refuser un passager.',
+          );
 
           const updatedCarpool = carpool.map((e) => {
             if (e.id === passengerId) {
@@ -299,6 +332,8 @@ export const useCarpool = (): UseCarpoolReturn => {
   const handleCancelRequest = useCallback(
     async (gameId: string, passengerId: string): Promise<void> => {
       const gameRef = doc(db, 'matches', gameId);
+      const currentUid = auth.currentUser?.uid;
+      const admin = await isCurrentUserAdmin();
       try {
         await runTransaction(db, async (transaction) => {
           const gameDoc = await transaction.get(gameRef);
@@ -313,6 +348,12 @@ export const useCarpool = (): UseCarpoolReturn => {
           if (!passenger || passenger.status !== 'pending') {
             throw new Error('Aucune demande en attente à annuler');
           }
+          assertCarpoolOwnership(
+            passenger,
+            currentUid,
+            admin,
+            'Vous ne pouvez annuler que votre propre demande.',
+          );
 
           const updatedCarpool = carpool.map((e) => {
             if (e.id === passengerId) {

@@ -27,6 +27,22 @@ interface AdminStatsProps {
 type FilterType = 'all' | 'urgent' | 'incomplete';
 type TabType = 'stats' | 'broadcast';
 
+interface AdminGameStat {
+  id: string;
+  team: string;
+  opponent: string;
+  date: string;
+  dateISO?: string;
+  percent: number;
+  filled: number;
+  total: number;
+  hasUnlimited: boolean;
+  isUrgent: boolean;
+  hoursUntil: number;
+  missingRoles: string[];
+  isComplete: boolean;
+}
+
 // Animation variants - optimized for snappy feel
 const containerVariants: Variants = {
   hidden: { opacity: 0 },
@@ -191,8 +207,7 @@ const KPICard = ({
 };
 
 // Game Card Component
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-const GameCard = ({ game, index: _index }: { game: any; index: number }) => {
+const GameCard = ({ game, index: _index }: { game: AdminGameStat; index: number }) => {
   const getProgressColor = (percent: number) => {
     if (percent === 100) return 'from-emerald-500 to-teal-500';
     if (percent >= 50) return 'from-blue-500 to-indigo-500';
@@ -331,75 +346,58 @@ const AdminStats: React.FC<AdminStatsProps> = ({ games, onClose, onToast, onOpen
     let incompleteCount = 0;
 
     // ⚡ Bolt Optimization: Replace multiple passes (.filter -> .map) with single .reduce
-    const gameStats = games.reduce(
-      (acc, game) => {
-        if (!game.isHome) return acc;
+    const gameStats = games.reduce((acc, game) => {
+      if (!game.isHome) return acc;
 
-        const roleStats = getGameRoleStats(game);
-        const gameTotal = roleStats.totalCapacity;
-        const gameFilled = roleStats.filledSlots;
+      const roleStats = getGameRoleStats(game);
+      const gameTotal = roleStats.totalCapacity;
+      const gameFilled = roleStats.filledSlots;
 
-        totalSlots += gameTotal;
-        filledSlots += gameFilled;
+      totalSlots += gameTotal;
+      filledSlots += gameFilled;
 
-        // ⚡ Bolt Optimization: Use Date.parse to avoid redundant O(N) Date object allocations inside the rendering loop.
-        const gameDateMs = Date.parse(game.dateISO);
+      // ⚡ Bolt Optimization: Use Date.parse to avoid redundant O(N) Date object allocations inside the rendering loop.
+      const gameDateMs = Date.parse(game.dateISO);
 
-        // Check if game is this weekend
-        if (!isNaN(gameDateMs) && gameDateMs >= weekendStartMs && gameDateMs <= weekendEndMs) {
-          weekendTotal += gameTotal;
-          weekendFilled += gameFilled;
-        }
+      // Check if game is this weekend
+      if (!isNaN(gameDateMs) && gameDateMs >= weekendStartMs && gameDateMs <= weekendEndMs) {
+        weekendTotal += gameTotal;
+        weekendFilled += gameFilled;
+      }
 
-        // Fast paths for hours and urgency using already parsed date
-        let hoursUntil = Infinity;
-        if (!isNaN(gameDateMs)) {
-          const diffMs = gameDateMs - nowMs;
-          hoursUntil = diffMs / (1000 * 60 * 60);
-        }
+      // Fast paths for hours and urgency using already parsed date
+      let hoursUntil = Infinity;
+      if (!isNaN(gameDateMs)) {
+        const diffMs = gameDateMs - nowMs;
+        hoursUntil = diffMs / (1000 * 60 * 60);
+      }
 
-        const isComplete = roleStats.isFullyStaffed;
-        if (!isComplete) incompleteCount++;
+      const isComplete = roleStats.isFullyStaffed;
+      if (!isComplete) incompleteCount++;
 
-        const isUrgent = game.isHome && !isComplete && hoursUntil > 0 && hoursUntil < 48;
-        if (isUrgent) urgentCount++;
+      const isUrgent = game.isHome && !isComplete && hoursUntil > 0 && hoursUntil < 48;
+      if (isUrgent) urgentCount++;
 
-        acc.push({
-          id: game.id,
-          team: game.team,
-          opponent: game.opponent,
-          date: game.date,
-          dateISO: game.dateISO,
-          percent: gameTotal > 0 ? Math.round((gameFilled / gameTotal) * 100) : 0,
-          filled: gameFilled,
-          total: gameTotal,
-          // ⚡ Bolt Optimization: Use precomputed hasUnlimited from roleStats
-          // to prevent a redundant O(R) .some() array traversal per game.
-          hasUnlimited: roleStats.hasUnlimited,
-          isUrgent,
-          hoursUntil,
-          missingRoles: roleStats.missingRoles,
-          isComplete: roleStats.isFullyStaffed,
-        });
+      acc.push({
+        id: game.id,
+        team: game.team,
+        opponent: game.opponent,
+        date: game.date,
+        dateISO: game.dateISO,
+        percent: gameTotal > 0 ? Math.round((gameFilled / gameTotal) * 100) : 0,
+        filled: gameFilled,
+        total: gameTotal,
+        // ⚡ Bolt Optimization: Use precomputed hasUnlimited from roleStats
+        // to prevent a redundant O(R) .some() array traversal per game.
+        hasUnlimited: roleStats.hasUnlimited,
+        isUrgent,
+        hoursUntil,
+        missingRoles: roleStats.missingRoles,
+        isComplete: roleStats.isFullyStaffed,
+      });
 
-        return acc;
-      },
-      [] as Array<{
-        id: string;
-        team: string;
-        opponent: string;
-        date: string;
-        dateISO?: string;
-        percent: number;
-        filled: number;
-        total: number;
-        hasUnlimited: boolean;
-        isUrgent: boolean;
-        hoursUntil: number;
-        missingRoles: string[];
-        isComplete: boolean;
-      }>,
-    );
+      return acc;
+    }, [] as AdminGameStat[]);
 
     // Calculate weekend percent
     const weekendPercent = weekendTotal > 0 ? Math.round((weekendFilled / weekendTotal) * 100) : 0;

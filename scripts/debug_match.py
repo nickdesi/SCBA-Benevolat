@@ -27,7 +27,8 @@ def debug_match():
                     d = getattr(m, 'date_rencontre', '')
                     if "2026-02-28" in str(d):
                         candidates.append(m)
-        except: pass
+        except Exception:
+            pass
 
     print(f"\nFound {len(candidates)} FFBB matches on 2026-02-28:")
     for m in candidates:
@@ -42,15 +43,16 @@ def debug_match():
         is_n2_us = "stadeclermontois" in n2
 
         ffbb_team_num = "?"
-        if is_n1_us: ffbb_team_num = extract_team_number_ffbb(m.nomEquipe1)
-        elif is_n2_us: ffbb_team_num = extract_team_number_ffbb(m.nomEquipe2)
+        if is_n1_us:
+            ffbb_team_num = extract_team_number_ffbb(m.nomEquipe1)
+        elif is_n2_us:
+            ffbb_team_num = extract_team_number_ffbb(m.nomEquipe2)
 
         print(f"     Us? {is_n1_us or is_n2_us} (Team {ffbb_team_num})")
 
     # 2. Check Firestore Doc
     print("\nChecking Firestore...")
     matches = db.collection("matches").where("dateISO", "==", "2026-02-28").stream()
-    found_any = False
     for doc in matches:
         d = doc.to_dict()
         t = d.get("team", "")
@@ -59,7 +61,6 @@ def debug_match():
         is_home = d.get("isHome", None) # boolean or None
 
         if "U11" in t and "CLERMONT" in o.upper():
-            found_any = True
             print(f"\nFirestore Match: {t} vs {o}")
             print(f"  Time: {time}")
             print(f"  isHome: {is_home}")
@@ -79,8 +80,10 @@ def debug_match():
                 is_n2_us = "stadeclermontois" in n2
 
                 ffbb_team_num = None
-                if is_n1_us: ffbb_team_num = extract_team_number_ffbb(m.nomEquipe1)
-                elif is_n2_us: ffbb_team_num = extract_team_number_ffbb(m.nomEquipe2)
+                if is_n1_us:
+                    ffbb_team_num = extract_team_number_ffbb(m.nomEquipe1)
+                elif is_n2_us:
+                    ffbb_team_num = extract_team_number_ffbb(m.nomEquipe2)
 
                 match_opp = (opp_norm in n1) or (opp_norm in n2)
                 print(f"  vs {m.nomEquipe1}/{m.nomEquipe2}: OppMatch={match_opp}, FFBB_Team={ffbb_team_num}, Local_Team={local_team_num}")

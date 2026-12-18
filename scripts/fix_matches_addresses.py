@@ -2,7 +2,6 @@
 from shared import CLUB_MAPPING, init_firebase, init_ffbb, normalize_team_name
 import argparse
 from datetime import datetime
-from concurrent.futures import ThreadPoolExecutor, as_completed
 
 KNOWN_VENUES = {
     "Maison des Sports": "Maison des Sports, Place des Bughes, 63000 Clermont-Ferrand",
@@ -100,11 +99,10 @@ def fix_address(db, ffbb_client, dry_run=True):
     total_engagements = len(org.engagements)
     print(f"Found {total_engagements} engagements. Scanning poules...")
 
-    from concurrent.futures import ThreadPoolExecutor, as_completed
-
     def fetch_poule_matches(engagement):
         poule_id_obj = getattr(engagement, 'idPoule', None)
-        if not poule_id_obj: return []
+        if not poule_id_obj:
+            return []
 
         poule_id = poule_id_obj.id if hasattr(poule_id_obj, 'id') else str(poule_id_obj)
 
@@ -215,7 +213,7 @@ def fix_address(db, ffbb_client, dry_run=True):
                     if carto and isinstance(carto, dict):
                          new_location = f"{top.libelle}, {carto.get('adresse')}, {carto.get('code_postal')} {carto.get('ville')}"
                          source = f"FFBB Search ({location})"
-             except:
+             except Exception:
                  pass
 
         if new_location and new_location != location:
@@ -228,7 +226,7 @@ def fix_address(db, ffbb_client, dry_run=True):
 
             if not dry_run:
                 matches_ref.document(match_id).update({"location": new_location})
-                print(f"    -> APPLIED")
+                print("    -> APPLIED")
             updated_count += 1
         else:
             if is_incomplete:
