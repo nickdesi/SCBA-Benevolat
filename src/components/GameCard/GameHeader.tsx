@@ -3,6 +3,7 @@ import { Home, Plane, Trophy, BadgeCheck, Navigation, Calendar } from 'lucide-re
 import type { Game } from '../../types';
 import ConfirmModal from '../ConfirmModal';
 import { EditIcon, DeleteIcon } from '../Icons';
+import TeamLogo from '../TeamLogo';
 import {
   formatRank,
   isCupCompetition,
@@ -228,7 +229,7 @@ const GameHeader: React.FC<GameHeaderProps> = ({
             <div className={`relative ${logoWrapperSpacing}`}>
               <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-white shadow-md shadow-slate-900/10 dark:shadow-black/50 border border-slate-200/90 dark:border-white/20 flex items-center justify-center overflow-hidden p-1.5 ring-1 ring-black/5 dark:ring-white/10 transition-transform duration-200">
                 {hostTeam.logo && !hostLogoFailed ? (
-                  <img
+                  <TeamLogo
                     src={hostTeam.logo}
                     alt={hostTeam.name}
                     className="w-full h-full object-contain"
@@ -283,7 +284,7 @@ const GameHeader: React.FC<GameHeaderProps> = ({
             <div className={`relative ${logoWrapperSpacing}`}>
               <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-white shadow-md shadow-slate-900/10 dark:shadow-black/50 border border-slate-200/90 dark:border-white/20 flex items-center justify-center overflow-hidden p-1.5 ring-1 ring-black/5 dark:ring-white/10 transition-transform duration-200">
                 {guestTeam.logo && !guestLogoFailed ? (
-                  <img
+                  <TeamLogo
                     src={guestTeam.logo}
                     alt={guestTeam.name}
                     className="w-full h-full object-contain"

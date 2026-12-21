@@ -1,6 +1,7 @@
 import React, { memo, useState } from 'react';
 import type { ParsedMatch } from '../../utils/csvImport';
 import { formatCompetitionShort, resolveTeamLogoUrl } from '../../utils/gameUtils';
+import TeamLogo from '../TeamLogo';
 
 interface MatchPreviewCardProps {
   match: ParsedMatch;
@@ -63,7 +64,7 @@ export const MatchPreviewCard: React.FC<MatchPreviewCardProps> = memo(
         {/* Opponents & Logos */}
         <div className="flex items-center gap-2.5 mt-2">
           {resolvedTeamLogo && !teamLogoFailed && (
-            <img
+            <TeamLogo
               src={resolvedTeamLogo}
               alt="Logo SCBA"
               className="w-7 h-7 object-contain rounded-lg bg-white p-0.5 border border-slate-200 dark:border-slate-700 flex-shrink-0"
@@ -75,7 +76,7 @@ export const MatchPreviewCard: React.FC<MatchPreviewCardProps> = memo(
           </span>
           <span className="text-slate-400 text-xs italic font-bold">vs</span>
           {resolvedOpponentLogo && !opponentLogoFailed && (
-            <img
+            <TeamLogo
               src={resolvedOpponentLogo}
               alt="Logo adversaire"
               className="w-7 h-7 object-contain rounded-lg bg-white p-0.5 border border-slate-200 dark:border-slate-700 flex-shrink-0"
