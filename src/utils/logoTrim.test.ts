@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { findLogoContentBounds } from './logoTrim';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { findLogoContentBounds, trimLogoImage } from './logoTrim';
 
 const makeBuffer = (
   width: number,
@@ -73,5 +73,77 @@ describe('findLogoContentBounds', () => {
   it('returns null for blank white or transparent images', () => {
     expect(findLogoContentBounds(makeBuffer(20, 20, [255, 255, 255, 255]), 20, 20)).toBeNull();
     expect(findLogoContentBounds(makeBuffer(20, 20, [0, 0, 0, 0]), 20, 20)).toBeNull();
+  });
+});
+
+describe('trimLogoImage', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('crops from an intermediate rasterized canvas instead of calling 9-arg drawImage on img (SVG safe)', () => {
+    const drawCalls: Array<{ target: string; args: unknown[] }> = [];
+    let canvasCount = 0;
+    const createdCanvases: Array<{
+      id: string;
+      width: number;
+      height: number;
+      getContext: () => {
+        imageSmoothingEnabled: boolean;
+        imageSmoothingQuality: string;
+        drawImage: (...args: unknown[]) => void;
+        getImageData: (x: number, y: number, w: number, h: number) => { data: Uint8ClampedArray };
+      };
+      toDataURL: () => string;
+    }> = [];
+
+    vi.stubGlobal('document', {
+      createElement: () => {
+        const id = canvasCount++ === 0 ? 'renderCanvas' : 'outCanvas';
+        const canvas = {
+          id,
+          width: 0,
+          height: 0,
+          getContext: () => ({
+            imageSmoothingEnabled: false,
+            imageSmoothingQuality: 'low',
+            drawImage: (...args: unknown[]) => {
+              drawCalls.push({ target: id, args });
+            },
+            getImageData: (_x: number, _y: number, w: number, h: number) => {
+              const buf = makeBuffer(w, h, [0, 0, 0, 0]);
+              fillRect(
+                buf,
+                w,
+                Math.floor(w * 0.2),
+                Math.floor(h * 0.2),
+                Math.floor(w * 0.8),
+                Math.floor(h * 0.8),
+                [227, 6, 19, 255],
+              );
+              return { data: buf };
+            },
+          }),
+          toDataURL: () => 'data:image/png;base64,TRIMMED',
+        };
+        createdCanvases.push(canvas);
+        return canvas;
+      },
+    });
+
+    const mockImg = { naturalWidth: 204, naturalHeight: 255 } as HTMLImageElement;
+    const result = trimLogoImage(mockImg, '/api/v1/assets/scabb-svg-test');
+
+    expect(result).toBe('data:image/png;base64,TRIMMED');
+    expect(drawCalls).toHaveLength(2);
+    // First call: 5-arg drawImage on img -> renderCanvas
+    expect(drawCalls[0].target).toBe('renderCanvas');
+    expect(drawCalls[0].args[0]).toBe(mockImg);
+    expect(drawCalls[0].args).toHaveLength(5);
+    // Second call: 9-arg drawImage from renderCanvas (NOT mockImg) -> outCanvas
+    expect(drawCalls[1].target).toBe('outCanvas');
+    expect(drawCalls[1].args[0]).toBe(createdCanvases[0]);
+    expect(drawCalls[1].args[0]).not.toBe(mockImg);
+    expect(drawCalls[1].args).toHaveLength(9);
   });
 });

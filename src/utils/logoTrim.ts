@@ -8,7 +8,8 @@ export interface NormalizedCropBounds {
 const ALPHA_THRESHOLD = 24;
 const WHITE_THRESHOLD = 242;
 const MIN_TRIM_FRACTION = 0.08;
-const MAX_SCAN_SIZE = 160;
+const MIN_RASTER_SIZE = 256;
+const MAX_RASTER_SIZE = 512;
 const MAX_OUTPUT_SIZE = 256;
 
 const trimmedLogoCache = new Map<string, string | null>();
@@ -94,32 +95,41 @@ export function trimLogoImage(img: HTMLImageElement, cacheKey: string): string |
   }
 
   try {
-    const scanScale = Math.min(1, MAX_SCAN_SIZE / Math.max(natW, natH));
-    const scanW = Math.max(1, Math.round(natW * scanScale));
-    const scanH = Math.max(1, Math.round(natH * scanScale));
+    // Always rasterize the full image once with the 5-arg drawImage form before cropping.
+    // Calling 9-arg drawImage directly on viewBox-only SVGs (no width/height attrs) causes
+    // browsers to render the logo at the wrong scale in the top-left corner.
+    const maxDim = Math.max(natW, natH);
+    const renderScale =
+      maxDim < MIN_RASTER_SIZE
+        ? Math.min(2, MIN_RASTER_SIZE / maxDim)
+        : Math.min(1, MAX_RASTER_SIZE / maxDim);
+    const renderW = Math.max(1, Math.round(natW * renderScale));
+    const renderH = Math.max(1, Math.round(natH * renderScale));
 
-    const scanCanvas = document.createElement('canvas');
-    scanCanvas.width = scanW;
-    scanCanvas.height = scanH;
-    const scanCtx = scanCanvas.getContext('2d', { willReadFrequently: true });
-    if (!scanCtx) {
+    const renderCanvas = document.createElement('canvas');
+    renderCanvas.width = renderW;
+    renderCanvas.height = renderH;
+    const renderCtx = renderCanvas.getContext('2d', { willReadFrequently: true });
+    if (!renderCtx) {
       trimmedLogoCache.set(cacheKey, null);
       return null;
     }
 
-    scanCtx.drawImage(img, 0, 0, scanW, scanH);
-    const imageData = scanCtx.getImageData(0, 0, scanW, scanH);
-    const bounds = findLogoContentBounds(imageData.data, scanW, scanH);
+    renderCtx.imageSmoothingEnabled = true;
+    renderCtx.imageSmoothingQuality = 'high';
+    renderCtx.drawImage(img, 0, 0, renderW, renderH);
+    const imageData = renderCtx.getImageData(0, 0, renderW, renderH);
+    const bounds = findLogoContentBounds(imageData.data, renderW, renderH);
 
     if (!bounds) {
       trimmedLogoCache.set(cacheKey, null);
       return null;
     }
 
-    const sx = Math.max(0, Math.floor(bounds.left * natW));
-    const sy = Math.max(0, Math.floor(bounds.top * natH));
-    const sw = Math.min(natW - sx, Math.ceil(bounds.width * natW));
-    const sh = Math.min(natH - sy, Math.ceil(bounds.height * natH));
+    const sx = Math.max(0, Math.floor(bounds.left * renderW));
+    const sy = Math.max(0, Math.floor(bounds.top * renderH));
+    const sw = Math.min(renderW - sx, Math.ceil(bounds.width * renderW));
+    const sh = Math.min(renderH - sy, Math.ceil(bounds.height * renderH));
 
     if (sw <= 0 || sh <= 0) {
       trimmedLogoCache.set(cacheKey, null);
@@ -141,7 +151,7 @@ export function trimLogoImage(img: HTMLImageElement, cacheKey: string): string |
 
     outCtx.imageSmoothingEnabled = true;
     outCtx.imageSmoothingQuality = 'high';
-    outCtx.drawImage(img, sx, sy, sw, sh, 0, 0, outW, outH);
+    outCtx.drawImage(renderCanvas, sx, sy, sw, sh, 0, 0, outW, outH);
 
     const dataUrl = outCanvas.toDataURL('image/png');
     trimmedLogoCache.set(cacheKey, dataUrl);
