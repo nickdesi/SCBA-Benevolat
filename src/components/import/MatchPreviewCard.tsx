@@ -66,7 +66,7 @@ export const MatchPreviewCard: React.FC<MatchPreviewCardProps> = memo(
             <img
               src={resolvedTeamLogo}
               alt="Logo SCBA"
-              className="w-6 h-6 object-contain rounded-full bg-white dark:bg-slate-800 p-0.5 border border-slate-200 dark:border-slate-700 flex-shrink-0"
+              className="w-7 h-7 object-contain rounded-lg bg-white p-0.5 border border-slate-200 dark:border-slate-700 flex-shrink-0"
               onError={() => setTeamLogoFailed(true)}
             />
           )}
@@ -78,7 +78,7 @@ export const MatchPreviewCard: React.FC<MatchPreviewCardProps> = memo(
             <img
               src={resolvedOpponentLogo}
               alt="Logo adversaire"
-              className="w-6 h-6 object-contain rounded-full bg-white dark:bg-slate-800 p-0.5 border border-slate-200 dark:border-slate-700 flex-shrink-0"
+              className="w-7 h-7 object-contain rounded-lg bg-white p-0.5 border border-slate-200 dark:border-slate-700 flex-shrink-0"
               onError={() => setOpponentLogoFailed(true)}
             />
           )}

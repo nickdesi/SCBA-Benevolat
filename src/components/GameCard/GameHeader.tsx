@@ -48,6 +48,8 @@ const GameHeader: React.FC<GameHeaderProps> = ({
   const formattedTeamRank = isChampionship ? formatRank(game.teamRank) : null;
   const formattedOpponentRank = isChampionship ? formatRank(game.opponentRank) : null;
   const shortCompetition = formatCompetitionShort(game.competition);
+  const hasAnyRank = Boolean(formattedTeamRank || formattedOpponentRank);
+  const logoWrapperSpacing = hasAnyRank ? 'mb-6' : 'mb-2';
 
   // Règle sportive absolue : l'équipe qui reçoit (HÔTE) est TOUJOURS en 1ère position (gauche)
   const hostTeam = {
@@ -223,13 +225,13 @@ const GameHeader: React.FC<GameHeaderProps> = ({
         <div className="grid grid-cols-11 items-center gap-2">
           {/* Team 1: HÔTE (TOUJOURS l'équipe qui reçoit à gauche) */}
           <div className="col-span-4 flex flex-col items-center text-center min-w-0">
-            <div className="relative mb-2">
-              <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-white shadow-md shadow-slate-900/10 dark:shadow-black/50 border border-slate-200/90 dark:border-white/20 flex items-center justify-center overflow-hidden p-0 ring-1 ring-black/5 dark:ring-white/10 transition-transform duration-200">
+            <div className={`relative ${logoWrapperSpacing}`}>
+              <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-white shadow-md shadow-slate-900/10 dark:shadow-black/50 border border-slate-200/90 dark:border-white/20 flex items-center justify-center overflow-hidden p-1.5 ring-1 ring-black/5 dark:ring-white/10 transition-transform duration-200">
                 {hostTeam.logo && !hostLogoFailed ? (
                   <img
                     src={hostTeam.logo}
                     alt={hostTeam.name}
-                    className="w-full h-full object-contain transform scale-135"
+                    className="w-full h-full object-contain"
                     loading="lazy"
                     onError={() => setHostLogoFailed(true)}
                   />
@@ -246,7 +248,7 @@ const GameHeader: React.FC<GameHeaderProps> = ({
                 )}
               </div>
               {hostTeam.rank && (
-                <span className="absolute -bottom-1.5 left-1/2 -translate-x-1/2 px-2 py-0.5 rounded-md bg-amber-500 text-white font-black text-[11px] shadow-xs">
+                <span className="absolute top-full mt-1 left-1/2 -translate-x-1/2 whitespace-nowrap px-2 py-0.5 rounded-md bg-amber-500 text-white font-black text-[11px] leading-tight shadow-xs">
                   {hostTeam.rank}
                 </span>
               )}
@@ -278,13 +280,13 @@ const GameHeader: React.FC<GameHeaderProps> = ({
 
           {/* Team 2: VISITEUR (TOUJOURS l'équipe qui se déplace à droite) */}
           <div className="col-span-4 flex flex-col items-center text-center min-w-0">
-            <div className="relative mb-2">
-              <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-white shadow-md shadow-slate-900/10 dark:shadow-black/50 border border-slate-200/90 dark:border-white/20 flex items-center justify-center overflow-hidden p-0 ring-1 ring-black/5 dark:ring-white/10 transition-transform duration-200">
+            <div className={`relative ${logoWrapperSpacing}`}>
+              <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-white shadow-md shadow-slate-900/10 dark:shadow-black/50 border border-slate-200/90 dark:border-white/20 flex items-center justify-center overflow-hidden p-1.5 ring-1 ring-black/5 dark:ring-white/10 transition-transform duration-200">
                 {guestTeam.logo && !guestLogoFailed ? (
                   <img
                     src={guestTeam.logo}
                     alt={guestTeam.name}
-                    className="w-full h-full object-contain transform scale-135"
+                    className="w-full h-full object-contain"
                     loading="lazy"
                     onError={() => setGuestLogoFailed(true)}
                   />
@@ -301,7 +303,7 @@ const GameHeader: React.FC<GameHeaderProps> = ({
                 )}
               </div>
               {guestTeam.rank && (
-                <span className="absolute -bottom-1.5 left-1/2 -translate-x-1/2 px-2 py-0.5 rounded-md bg-slate-600 text-white font-black text-[11px] shadow-xs">
+                <span className="absolute top-full mt-1 left-1/2 -translate-x-1/2 whitespace-nowrap px-2 py-0.5 rounded-md bg-slate-600 text-white font-black text-[11px] leading-tight shadow-xs">
                   {guestTeam.rank}
                 </span>
               )}

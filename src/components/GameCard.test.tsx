@@ -58,3 +58,31 @@ describe('GameCard celebration', () => {
     expect(renderCard({ ...game, isHome: false })).not.toContain('class="garland"');
   });
 });
+
+describe('GameCard team logos', () => {
+  it('renders both team logos unclipped without zoom scaling', () => {
+    const html = renderCard({
+      ...game,
+      opponentLogo: 'https://api.ffbb.com/assets/11111111-2222-3333-4444-555555555555',
+    });
+
+    expect(html).toContain('src="/logo-scba.webp"');
+    expect(html).toContain('src="/api/v1/assets/11111111-2222-3333-4444-555555555555"');
+    expect(html).toContain('object-contain');
+    expect(html).not.toContain('scale-135');
+    expect(html).toContain('p-1.5');
+  });
+
+  it('places rank badges below logo containers so they never overlap logos', () => {
+    const html = renderCard({
+      ...game,
+      competition: 'Championnat RM2',
+      teamRank: 1,
+      opponentRank: 3,
+    });
+
+    expect(html).toContain('top-full mt-1');
+    expect(html).toContain('mb-6');
+    expect(html).not.toContain('-bottom-1.5');
+  });
+});
