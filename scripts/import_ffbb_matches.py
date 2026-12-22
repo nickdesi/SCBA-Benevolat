@@ -721,6 +721,9 @@ def main():
                 "Accept-Language": "fr-FR,fr;q=0.9",
                 "Referer": "https://scba.desimone.fr/",
             }
+            ffbb_api_key = os.getenv("FFBB_API_KEY", "").strip()
+            if ffbb_api_key:
+                browser_headers["X-API-Key"] = ffbb_api_key
             resp = None
             last_exc: Exception | None = None
             with httpx.Client(timeout=15.0, headers=browser_headers) as http_client:

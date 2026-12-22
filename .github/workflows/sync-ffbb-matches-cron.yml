@@ -67,6 +67,7 @@ jobs:
       - name: 🚀 Run FFBB Import Script
         env:
           FFBB_API_URL: https://ffbb-api.desimone.fr
+          FFBB_API_KEY: ${{ secrets.FFBB_API_KEY }}
           DRY_RUN: ${{ inputs.dry_run || false }}
           TEAM_FILTER: ${{ inputs.team || '' }}
         run: |

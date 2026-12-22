@@ -341,8 +341,15 @@ export const fetchFFBBMatches = onCall(
             if (teamFilter && teamFilter !== "ALL") {
                 proxyUrl.searchParams.set("team", teamFilter);
             }
+            const proxyHeaders: Record<string, string> = {
+                "Accept": "application/json",
+                "Referer": "https://scba.desimone.fr/",
+            };
+            if (process.env.FFBB_API_KEY) {
+                proxyHeaders["X-API-Key"] = process.env.FFBB_API_KEY;
+            }
             const proxyRes = await fetch(proxyUrl.toString(), {
-                headers: { "Accept": "application/json" },
+                headers: proxyHeaders,
                 signal: AbortSignal.timeout(10000),
             });
             if (proxyRes.ok) {
