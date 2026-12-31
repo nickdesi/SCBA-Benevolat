@@ -1,5 +1,14 @@
 # Changelog
 
+## [2.12.0] - 2026-12-31
+
+### Nouveautés & Améliorations
+
+- **Synchronisation automatique des classements FFBB (`import_ffbb_matches.py`)** : enrichissement des matchs de championnat (coupes exclues) avec `teamRank` et `opponentRank` via `GET /api/v1/poule/{poule_id}/classement` (1 seul appel par poule en cache mémoire, préservation des classements existants tant qu'une nouvelle phase n'a pas encore joué sa Journée 1).
+- **Rapprochement ID-First & ententes `IE - CTC`** : correspondance prioritaire de l'adversaire par `opponentOrganismeId` ↔ `organisme_id` avec désambiguïsation multi-équipes (`numeroEquipe`), repli par nom normalisé sans préfixe `IE - ` et fallback par UUID de logo (`opponentLogo` ↔ `organisme_logo_id`), exclusion de `hors_classement: true`. Audité à 112/112 SCBA et 112/112 adversaires.
+- **Logos, UI & Saisonnalité** : recadrage automatique des marges vides des logos (avec rastérisation SVG avant crop), suppression du zoom de logo et du chevauchement des badges de classement, messages d'état vide saisonniers (trêve hivernale, été, interphase), masquage des matchs déjà commencés dans le ticker et chute de neige hivernale dans l'en-tête.
+- **Sécurité & CI** : envoi optionnel de `X-API-Key` vers `ffbb-api.desimone.fr`, durcissement des règles Firestore, covoiturage et accessibilité, workflow automatique d'audit de dépendances, retries sur la synchro FFBB, déduplication stricte `(dateISO, team)` et permissions explicites sur le cron de synchronisation.
+
 ## [2.11.0] - 2026-11-05
 
 ### Nouveautés & Améliorations
