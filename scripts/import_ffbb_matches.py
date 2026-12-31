@@ -552,6 +552,158 @@ def process_match(client, item):
 
     return game_data
 
+def is_cup_competition(comp_name: str = "") -> bool:
+    comp = normalize_string(comp_name).upper()
+    return any(k in comp for k in ("COUPE", "TROPHEE", "CHALLENGE"))
+
+
+def _strip_ie_prefix(name: str) -> str:
+    return re.sub(r"^ie\s*-\s*", "", normalize_string(name)).strip()
+
+
+def _extract_asset_uuid(logo_url: str | None) -> str | None:
+    if not logo_url:
+        return None
+    m = re.search(r"/api/v1/assets/([0-9a-f-]{36})", str(logo_url).strip(), re.IGNORECASE)
+    return m.group(1).lower() if m else None
+
+
+def split_team_name_and_number(name: str) -> tuple[str, str | None]:
+    raw = (name or "").strip()
+    m = re.match(r"^(.*?)\s*-\s*(\d+)$", raw)
+    if m:
+        return _strip_ie_prefix(m.group(1)), m.group(2)
+    return _strip_ie_prefix(raw), None
+
+
+def _row_team_number(row: dict) -> str:
+    eng = row.get("id_engagement") or {}
+    num = eng.get("numero_equipe") or eng.get("numero_equ")
+    if num is None or str(num).strip() == "":
+        return "1"
+    return str(num).strip()
+
+
+def find_rank_in_classement(
+    classement: list[dict],
+    *,
+    org_id: str | None = None,
+    team_name: str = "",
+    logo_url: str | None = None,
+    numero_equipe: int | str | None = None,
+) -> int | None:
+    if not classement:
+        return None
+
+    active_rows = [r for r in classement if not r.get("hors_classement")]
+    if not active_rows:
+        return None
+
+    target_num = str(numero_equipe).strip() if numero_equipe not in (None, "") else None
+    candidates: list[dict] = []
+
+    if org_id is not None:
+        org_id_str = str(org_id).strip()
+        candidates = [r for r in active_rows if str(r.get("organisme_id") or "").strip() == org_id_str]
+    else:
+        base_name, extracted_num = split_team_name_and_number(team_name)
+        if target_num is None and extracted_num is not None:
+            target_num = extracted_num
+        if base_name:
+            for r in active_rows:
+                eng = r.get("id_engagement") or {}
+                org_nom = _strip_ie_prefix(r.get("organisme_nom") or "")
+                eng_nom = _strip_ie_prefix(eng.get("nom") or "")
+                if base_name in (org_nom, eng_nom):
+                    candidates.append(r)
+
+        if not candidates:
+            asset_uuid = _extract_asset_uuid(logo_url)
+            if asset_uuid:
+                candidates = [
+                    r for r in active_rows if str(r.get("organisme_logo_id") or "").strip().lower() == asset_uuid
+                ]
+
+    if not candidates:
+        return None
+
+    chosen = candidates[0]
+    if len(candidates) > 1 and target_num is not None:
+        exact = [r for r in candidates if _row_team_number(r) == target_num]
+        if exact:
+            chosen = exact[0]
+
+    pos = chosen.get("position")
+    try:
+        pos_int = int(pos)
+        return pos_int if pos_int > 0 else None
+    except (TypeError, ValueError):
+        return None
+
+
+def enrich_matches_with_rankings(games: list[dict], api_url: str, headers: dict) -> int:
+    """Enrichit les matchs de championnat avec teamRank et opponentRank via /api/v1/poule/{id}/classement."""
+    poule_ids = sorted(
+        {
+            str(m["pouleId"]).strip()
+            for m in games
+            if m.get("pouleId") and not is_cup_competition(m.get("competition", ""))
+        }
+    )
+    if not poule_ids:
+        return 0
+
+    import httpx
+
+    base = api_url.rstrip("/")
+    classement_cache: dict[str, list[dict]] = {}
+
+    with httpx.Client(timeout=10.0, headers=headers) as http_client:
+        for pid in poule_ids:
+            try:
+                resp = http_client.get(f"{base}/api/v1/poule/{pid}/classement")
+                if resp.status_code == 200:
+                    payload = resp.json()
+                    rows = payload.get("classement")
+                    classement_cache[pid] = rows if isinstance(rows, list) else []
+                else:
+                    print(f"⚠️ Classement poule {pid} HTTP {resp.status_code}, ignoré.", file=sys.stderr)
+            except Exception as exc:
+                print(f"⚠️ Impossible de récupérer le classement poule {pid} ({exc}), ignoré.", file=sys.stderr)
+
+    enriched = 0
+    for m in games:
+        pid = str(m.get("pouleId") or "").strip()
+        if not pid or is_cup_competition(m.get("competition", "")):
+            continue
+        rows = classement_cache.get(pid) or []
+        if not rows:
+            continue
+
+        team_rank = find_rank_in_classement(
+            rows,
+            org_id=str(SCBA_ORGANISME_ID),
+            numero_equipe=m.get("numeroEquipe"),
+        )
+        opponent_rank = find_rank_in_classement(
+            rows,
+            team_name=m.get("opponent", ""),
+            logo_url=m.get("opponentLogo"),
+        )
+        if team_rank is not None:
+            m["teamRank"] = team_rank
+        if opponent_rank is not None:
+            m["opponentRank"] = opponent_rank
+        if team_rank is not None or opponent_rank is not None:
+            enriched += 1
+
+    print(
+        f"🏆 Classements FFBB : {enriched}/{len(games)} matchs enrichis ({len(poule_ids)} poules consultées).",
+        file=sys.stderr,
+    )
+    return enriched
+
+
 def sync_matches_to_firestore(db, games, dry_run=False):
     """Synchronise la liste des matchs dans Firestore sans écraser les bénévoles/covoiturages"""
     print(f"\n📡 Synchronisation de {len(games)} matchs avec Firestore...")
@@ -649,6 +801,11 @@ def sync_matches_to_firestore(db, games, dry_run=False):
                 and new_logo.startswith("https://media.scorenco.com/")
             ):
                 update_payload["opponentLogo"] = new_logo
+            # Mettre à jour les classements uniquement si l'API fournit une valeur valide
+            if g.get("teamRank") is not None:
+                update_payload["teamRank"] = g["teamRank"]
+            if g.get("opponentRank") is not None:
+                update_payload["opponentRank"] = g["opponentRank"]
 
             # Détection intelligente du delta : on ne met à jour que les champs réellement modifiés
             changed_fields = {}
@@ -751,6 +908,7 @@ def main():
                     if args.team and args.team.upper() not in m.get("team", "").upper():
                         continue
                     games.append(m)
+                enrich_matches_with_rankings(games, args.api_url, browser_headers)
             else:
                 status_val = resp.status_code if resp is not None else "inconnu"
                 print(f"⚠️ API REST a répondu avec le statut {status_val}, bascule sur le SDK direct...", file=sys.stderr)
