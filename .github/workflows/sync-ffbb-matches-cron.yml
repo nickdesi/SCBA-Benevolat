@@ -27,6 +27,9 @@ on:
     paths:
       - '.github/workflows/sync-ffbb-matches-cron.yml'
 
+permissions:
+  contents: read
+
 concurrency:
   group: sync-ffbb-matches
   cancel-in-progress: false
