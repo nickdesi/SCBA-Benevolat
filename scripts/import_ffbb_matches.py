@@ -600,29 +600,29 @@ def find_rank_in_classement(
         return None
 
     target_num = str(numero_equipe).strip() if numero_equipe not in (None, "") else None
+    base_name, extracted_num = split_team_name_and_number(team_name)
+    if target_num is None and extracted_num is not None:
+        target_num = extracted_num
     candidates: list[dict] = []
 
-    if org_id is not None:
+    if org_id not in (None, ""):
         org_id_str = str(org_id).strip()
         candidates = [r for r in active_rows if str(r.get("organisme_id") or "").strip() == org_id_str]
-    else:
-        base_name, extracted_num = split_team_name_and_number(team_name)
-        if target_num is None and extracted_num is not None:
-            target_num = extracted_num
-        if base_name:
-            for r in active_rows:
-                eng = r.get("id_engagement") or {}
-                org_nom = _strip_ie_prefix(r.get("organisme_nom") or "")
-                eng_nom = _strip_ie_prefix(eng.get("nom") or "")
-                if base_name in (org_nom, eng_nom):
-                    candidates.append(r)
 
-        if not candidates:
-            asset_uuid = _extract_asset_uuid(logo_url)
-            if asset_uuid:
-                candidates = [
-                    r for r in active_rows if str(r.get("organisme_logo_id") or "").strip().lower() == asset_uuid
-                ]
+    if not candidates and base_name:
+        for r in active_rows:
+            eng = r.get("id_engagement") or {}
+            org_nom = _strip_ie_prefix(r.get("organisme_nom") or "")
+            eng_nom = _strip_ie_prefix(eng.get("nom") or "")
+            if base_name in (org_nom, eng_nom):
+                candidates.append(r)
+
+    if not candidates:
+        asset_uuid = _extract_asset_uuid(logo_url)
+        if asset_uuid:
+            candidates = [
+                r for r in active_rows if str(r.get("organisme_logo_id") or "").strip().lower() == asset_uuid
+            ]
 
     if not candidates:
         return None
@@ -687,6 +687,7 @@ def enrich_matches_with_rankings(games: list[dict], api_url: str, headers: dict)
         )
         opponent_rank = find_rank_in_classement(
             rows,
+            org_id=m.get("opponentOrganismeId"),
             team_name=m.get("opponent", ""),
             logo_url=m.get("opponentLogo"),
         )
