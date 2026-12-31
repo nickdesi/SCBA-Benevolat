@@ -2,12 +2,31 @@
 
 ## [2.12.0] - 2026-12-31
 
-### Nouveautés & Améliorations
+### Ajouté
 
-- **Synchronisation automatique des classements FFBB (`import_ffbb_matches.py`)** : enrichissement des matchs de championnat (coupes exclues) avec `teamRank` et `opponentRank` via `GET /api/v1/poule/{poule_id}/classement` (1 seul appel par poule en cache mémoire, préservation des classements existants tant qu'une nouvelle phase n'a pas encore joué sa Journée 1).
-- **Rapprochement ID-First & ententes `IE - CTC`** : correspondance prioritaire de l'adversaire par `opponentOrganismeId` ↔ `organisme_id` avec désambiguïsation multi-équipes (`numeroEquipe`), repli par nom normalisé sans préfixe `IE - ` et fallback par UUID de logo (`opponentLogo` ↔ `organisme_logo_id`), exclusion de `hors_classement: true`. Audité à 112/112 SCBA et 112/112 adversaires.
-- **Logos, UI & Saisonnalité** : recadrage automatique des marges vides des logos (avec rastérisation SVG avant crop), suppression du zoom de logo et du chevauchement des badges de classement, messages d'état vide saisonniers (trêve hivernale, été, interphase), masquage des matchs déjà commencés dans le ticker et chute de neige hivernale dans l'en-tête.
-- **Sécurité & CI** : envoi optionnel de `X-API-Key` vers `ffbb-api.desimone.fr`, durcissement des règles Firestore, covoiturage et accessibilité, workflow automatique d'audit de dépendances, retries sur la synchro FFBB, déduplication stricte `(dateISO, team)` et permissions explicites sur le cron de synchronisation.
+- **Classements automatiques sur les cartes de match** (`import_ffbb_matches.py`) : récupération de `teamRank` et `opponentRank` via `GET /api/v1/poule/{poule_id}/classement` (un seul appel par poule en cache, matchs de coupe exclus). Les classements existants ne sont pas écrasés tant qu'une nouvelle phase n'a pas joué sa Journée 1.
+- **Rapprochement ID-First & ententes `IE - CTC`** : correspondance prioritaire de l'adversaire via `opponentOrganismeId` ↔ `organisme_id` avec désambiguïsation par numéro d'équipe (`numeroEquipe`), repli par nom normalisé sans préfixe `IE - ` puis par UUID de logo (`opponentLogo` ↔ `organisme_logo_id`). Exclusion des équipes `hors_classement`. Audité à 112/112 SCBA et 112/112 adversaires.
+- **Logos auto-recadrés** : suppression automatique des marges vides autour des blasons de clubs (avec rastérisation SVG avant crop canvas).
+- **Messages saisonniers** : états vides adaptés pendant les trêves (hiver, été, interphase) lorsqu'aucune rencontre n'est programmée.
+- **Animation hivernale & pied de page** : chute de neige de décembre dans l'en-tête (maintenue avec `reduced-motion`) et lien discret vers HOOPS63 U13M2.
+
+### Corrigé
+
+- **Adresses de gymnases complètes** : affichage de l'adresse complète du lieu plutôt que du seul nom de salle.
+- **Lisibilité des cartes & ticker** : suppression du zoom de rognage sur les logos, placement des badges de classement sous les logos (sans chevauchement) et masquage des matchs déjà commencés dans le ticker.
+- **Fiabilité de la synchronisation FFBB** : déduplication stricte par `(dateISO, team)`, protection des champs officiels FFBB et nouvelles tentatives automatiques sur erreur réseau transitoire.
+
+### Sécurité & CI
+
+- Durcissement des règles Firestore, du contrôle de propriété covoiturage, de l'accessibilité et de la gestion des retries/lints.
+- Envoi optionnel de l'en-tête `X-API-Key` vers `ffbb-api.desimone.fr`.
+- Correctifs de dépendances (`protobufjs` dans `functions`, override `glob ^15.0.20`, correctifs `npm audit`) et workflow automatique d'audit.
+- Permissions explicites sur le cron de synchro FFBB et `cache-dependency-path` configuré pour le cache pip.
+
+### Maintenance
+
+- Retrait du badge de version et du lien changelog dans le pied de page.
+- README mis à jour (suppression de la référence obsolète à `FFBB-MCP-Server`, ajout des badges GitHub Sponsors et Ko-fi).
 
 ## [2.11.0] - 2026-11-05
 
